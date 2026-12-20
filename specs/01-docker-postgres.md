@@ -1,6 +1,6 @@
 # SPEC 01 — Base de datos PostgreSQL 16 con Docker Compose
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** —
 > **Date:** 2026-12-19
 > **Objective:** Levantar PostgreSQL 16 en local con Docker Compose, leyendo base de datos, usuario, contraseña y puerto desde `.env` y persistiendo los datos en un volumen con nombre.
@@ -69,14 +69,14 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] `.env` aparece en `.gitignore` y `git status` no lo muestra después de crearlo.
-- [ ] `.env.example` está versionado y contiene `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_PORT`.
-- [ ] `docker compose config` termina sin errores y muestra la imagen `postgres:16-alpine`.
-- [ ] `docker compose up -d` deja el contenedor `postgres` en estado `running`.
-- [ ] `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "select version();"` devuelve PostgreSQL 16.x.
-- [ ] Si se cambia `POSTGRES_PORT` en `.env` (por ejemplo a `5433`) y se recrea el contenedor, `docker compose ps` lo muestra publicado en ese puerto del host.
-- [ ] Una tabla creada con `psql` sigue existiendo después de `docker compose down` y `docker compose up -d`.
-- [ ] `docker volume ls` muestra el volumen `<proyecto>_postgres_data`.
+- [x] `.env` aparece en `.gitignore` y `git status` no lo muestra después de crearlo.
+- [x] `.env.example` está versionado y contiene `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_PORT`.
+- [x] `docker compose config` termina sin errores y muestra la imagen `postgres:16-alpine`.
+- [x] `docker compose up -d` deja el contenedor `postgres` en estado `running`.
+- [x] `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "select version();"` devuelve PostgreSQL 16.x.
+- [x] Si se cambia `POSTGRES_PORT` en `.env` (por ejemplo a `5433`) y se recrea el contenedor, `docker compose ps` lo muestra publicado en ese puerto del host.
+- [x] Una tabla creada con `psql` sigue existiendo después de `docker compose down` y `docker compose up -d`.
+- [x] `docker volume ls` muestra el volumen `<proyecto>_postgres_data`.
 
 ## Decisiones
 
