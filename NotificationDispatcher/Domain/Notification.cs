@@ -70,6 +70,38 @@ public class Notification
         UpdatedAt = utcNow;
     }
 
+    public void MarkAsFailed(string error, DateTime utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+
+        if (Status != NotificationStatus.Processing)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be marked as failed from status {Status}.");
+
+        Status = NotificationStatus.Failed;
+        LastError = error;
+        UpdatedAt = utcNow;
+    }
+
+    public void ScheduleRetry(string error, DateTime nextAttemptAt, DateTime utcNow, int maxAttempts)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        if (nextAttemptAt < utcNow)
+            throw new ArgumentException("Next attempt cannot be earlier than the current time.", nameof(nextAttemptAt));
+
+        if (Status != NotificationStatus.Processing)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot schedule a retry from status {Status}.");
+        if (AttemptCount >= maxAttempts)
+            throw new InvalidOperationException(
+                $"Notification {Id} has no attempts left ({AttemptCount}/{maxAttempts}); use MarkAsFailed.");
+
+        Status = NotificationStatus.Pending;
+        LastError = error;
+        NextAttemptAt = nextAttemptAt;
+        UpdatedAt = utcNow;
+    }
+
     private static bool IsValidEmail(string value) =>
         MailAddress.TryCreate(value, out var address) && address.Address == value;
 }
