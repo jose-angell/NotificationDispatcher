@@ -1,6 +1,6 @@
 # SPEC 02 — Entidad de dominio Notification
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** —
 > **Date:** 2026-12-20
 > **Objective:** Crear en `NotificationDispatcher/Domain` la entidad `Notification` y el enum `NotificationStatus`, con la máquina de estados de envío, los reintentos y el timeout de procesamiento leídos desde configuración, cubiertos por tests xUnit.
@@ -115,22 +115,22 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] Existen `NotificationDispatcher/Domain/Notification.cs` y `NotificationDispatcher/Domain/NotificationStatus.cs` en el namespace `NotificationDispatcher.Domain`.
-- [ ] `NotificationStatus` tiene exactamente `Pending`, `Processing`, `Sent` y `Failed`.
-- [ ] Todas las propiedades de `Notification` tienen setter privado.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests.
-- [ ] Una notificación nueva tiene `Status = Pending`, `AttemptCount = 0`, `CreatedAt = utcNow` e `Id` distinto de `Guid.Empty`.
-- [ ] El constructor lanza `ArgumentException` con un `Sender` vacío y con un `Recipient` que no es un email.
-- [ ] `StartProcessing` deja `Status = Processing`, `AttemptCount = 1` y `LastAttemptAt = utcNow`.
-- [ ] `MarkAsSent` sobre una notificación `Pending` lanza `InvalidOperationException`.
-- [ ] Con `maxAttempts = 2`, tras un `ScheduleRetry` y un segundo `StartProcessing`, otro `ScheduleRetry` lanza `InvalidOperationException`.
-- [ ] `CanProcess` devuelve `false` si `NextAttemptAt` es posterior a `utcNow`, y `true` cuando se alcanza.
-- [ ] `IsProcessingExpired` con timeout de 10 minutos devuelve `false` a los 9:59 y `true` a los 10:00 desde `LastAttemptAt`.
-- [ ] `RecoverFromTimeout` deja `Pending` si quedan intentos y `Failed` si no, con `LastError = "Processing timeout"` en ambos casos.
-- [ ] `RecoverFromTimeout` sobre una notificación no expirada lanza `InvalidOperationException`.
-- [ ] `appsettings.json` contiene `NotificationProcessing:ProcessingTimeoutMinutes = 10` y `NotificationProcessing:MaxAttempts = 2`.
-- [ ] `Program.cs` registra `NotificationProcessingOptions` y la API arranca con `dotnet run --project NotificationDispatcher`.
+- [x] Existen `NotificationDispatcher/Domain/Notification.cs` y `NotificationDispatcher/Domain/NotificationStatus.cs` en el namespace `NotificationDispatcher.Domain`.
+- [x] `NotificationStatus` tiene exactamente `Pending`, `Processing`, `Sent` y `Failed`.
+- [x] Todas las propiedades de `Notification` tienen setter privado.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests.
+- [x] Una notificación nueva tiene `Status = Pending`, `AttemptCount = 0`, `CreatedAt = utcNow` e `Id` distinto de `Guid.Empty`.
+- [x] El constructor lanza `ArgumentException` con un `Sender` vacío y con un `Recipient` que no es un email.
+- [x] `StartProcessing` deja `Status = Processing`, `AttemptCount = 1` y `LastAttemptAt = utcNow`.
+- [x] `MarkAsSent` sobre una notificación `Pending` lanza `InvalidOperationException`.
+- [x] Con `maxAttempts = 2`, tras un `ScheduleRetry` y un segundo `StartProcessing`, otro `ScheduleRetry` lanza `InvalidOperationException`.
+- [x] `CanProcess` devuelve `false` si `NextAttemptAt` es posterior a `utcNow`, y `true` cuando se alcanza.
+- [x] `IsProcessingExpired` con timeout de 10 minutos devuelve `false` a los 9:59 y `true` a los 10:00 desde `LastAttemptAt`.
+- [x] `RecoverFromTimeout` deja `Pending` si quedan intentos y `Failed` si no, con `LastError = "Processing timeout"` en ambos casos.
+- [x] `RecoverFromTimeout` sobre una notificación no expirada lanza `InvalidOperationException`.
+- [x] `appsettings.json` contiene `NotificationProcessing:ProcessingTimeoutMinutes = 10` y `NotificationProcessing:MaxAttempts = 2`.
+- [x] `Program.cs` registra `NotificationProcessingOptions` y la API arranca con `dotnet run --project NotificationDispatcher`.
 
 ## Decisiones
 
