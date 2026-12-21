@@ -1,0 +1,87 @@
+using NotificationDispatcher.Domain;
+
+namespace NotificationDispatcher.Tests.Domain;
+
+public class NotificationConstructorTests
+{
+    private static readonly DateTime Now = new(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Constructor_SetsInitialValues()
+    {
+        var n = new Notification("from@example.com", "to@example.com", "Hi", "Body", Now);
+
+        Assert.NotEqual(Guid.Empty, n.Id);
+        Assert.Equal("from@example.com", n.Sender);
+        Assert.Equal("to@example.com", n.Recipient);
+        Assert.Equal("Hi", n.Subject);
+        Assert.Equal("Body", n.Message);
+        Assert.Equal(NotificationStatus.Pending, n.Status);
+        Assert.Equal(0, n.AttemptCount);
+        Assert.Equal(Now, n.CreatedAt);
+        Assert.Null(n.LastAttemptAt);
+        Assert.Null(n.NextAttemptAt);
+        Assert.Null(n.LastError);
+        Assert.Null(n.UpdatedAt);
+        Assert.Null(n.SentAt);
+    }
+
+    [Fact]
+    public void Constructor_GeneratesDistinctIds()
+    {
+        var a = new Notification("from@example.com", "to@example.com", "Hi", "Body", Now);
+        var b = new Notification("from@example.com", "to@example.com", "Hi", "Body", Now);
+
+        Assert.NotEqual(a.Id, b.Id);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_RejectsEmptySender(string? sender) =>
+        Assert.ThrowsAny<ArgumentException>(() =>
+            new Notification(sender!, "to@example.com", "Hi", "Body", Now));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_RejectsEmptyRecipient(string? recipient) =>
+        Assert.ThrowsAny<ArgumentException>(() =>
+            new Notification("from@example.com", recipient!, "Hi", "Body", Now));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_RejectsEmptySubject(string? subject) =>
+        Assert.ThrowsAny<ArgumentException>(() =>
+            new Notification("from@example.com", "to@example.com", subject!, "Body", Now));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_RejectsEmptyMessage(string? message) =>
+        Assert.ThrowsAny<ArgumentException>(() =>
+            new Notification("from@example.com", "to@example.com", "Hi", message!, Now));
+
+    [Theory]
+    [InlineData("not-an-email")]
+    [InlineData("missing-at.example.com")]
+    [InlineData("user@")]
+    [InlineData("Name <from@example.com>")]
+    public void Constructor_RejectsInvalidSender(string sender) =>
+        Assert.Throws<ArgumentException>(() =>
+            new Notification(sender, "to@example.com", "Hi", "Body", Now));
+
+    [Theory]
+    [InlineData("not-an-email")]
+    [InlineData("missing-at.example.com")]
+    [InlineData("@example.com")]
+    [InlineData("Name <to@example.com>")]
+    public void Constructor_RejectsInvalidRecipient(string recipient) =>
+        Assert.Throws<ArgumentException>(() =>
+            new Notification("from@example.com", recipient, "Hi", "Body", Now));
+}
