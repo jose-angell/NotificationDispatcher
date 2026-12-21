@@ -1,10 +1,15 @@
+using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Options;
+using NotificationDispatcher.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.Configure<NotificationProcessingOptions>(
     builder.Configuration.GetSection(NotificationProcessingOptions.SectionName));
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("NotificationDispatcher")));
 
 var app = builder.Build();
 
