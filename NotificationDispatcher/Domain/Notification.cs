@@ -4,6 +4,8 @@ namespace NotificationDispatcher.Domain;
 
 public class Notification
 {
+    public const string ProcessingTimeoutError = "Processing timeout";
+
     public Guid Id { get; private set; }
     public string Sender { get; private set; }
     public string Recipient { get; private set; }
@@ -99,6 +101,30 @@ public class Notification
         Status = NotificationStatus.Pending;
         LastError = error;
         NextAttemptAt = nextAttemptAt;
+        UpdatedAt = utcNow;
+    }
+
+    public bool IsProcessingExpired(DateTime utcNow, TimeSpan timeout) =>
+        Status == NotificationStatus.Processing
+        && LastAttemptAt is not null
+        && LastAttemptAt.Value + timeout <= utcNow;
+
+    public void RecoverFromTimeout(DateTime utcNow, TimeSpan timeout, int maxAttempts)
+    {
+        if (!IsProcessingExpired(utcNow, timeout))
+            throw new InvalidOperationException(
+                $"Notification {Id} has not exceeded the processing timeout (status {Status}, last attempt at {LastAttemptAt:O}).");
+
+        LastError = ProcessingTimeoutError;
+        if (AttemptCount < maxAttempts)
+        {
+            Status = NotificationStatus.Pending;
+            NextAttemptAt = utcNow;
+        }
+        else
+        {
+            Status = NotificationStatus.Failed;
+        }
         UpdatedAt = utcNow;
     }
 
