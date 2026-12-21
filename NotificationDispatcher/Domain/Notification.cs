@@ -40,6 +40,36 @@ public class Notification
         CreatedAt = utcNow;
     }
 
+    public bool CanProcess(DateTime utcNow, int maxAttempts) =>
+        Status == NotificationStatus.Pending
+        && AttemptCount < maxAttempts
+        && (NextAttemptAt is null || NextAttemptAt <= utcNow);
+
+    public void StartProcessing(DateTime utcNow, int maxAttempts)
+    {
+        if (!CanProcess(utcNow, maxAttempts))
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be processed (status {Status}, attempts {AttemptCount}/{maxAttempts}, next attempt at {NextAttemptAt:O}).");
+
+        Status = NotificationStatus.Processing;
+        AttemptCount++;
+        LastAttemptAt = utcNow;
+        NextAttemptAt = null;
+        UpdatedAt = utcNow;
+    }
+
+    public void MarkAsSent(DateTime utcNow)
+    {
+        if (Status != NotificationStatus.Processing)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be marked as sent from status {Status}.");
+
+        Status = NotificationStatus.Sent;
+        SentAt = utcNow;
+        LastError = null;
+        UpdatedAt = utcNow;
+    }
+
     private static bool IsValidEmail(string value) =>
         MailAddress.TryCreate(value, out var address) && address.Address == value;
 }
