@@ -1,6 +1,10 @@
+using NotificationDispatcher.Options;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.Configure<NotificationProcessingOptions>(
+    builder.Configuration.GetSection(NotificationProcessingOptions.SectionName));
 
 var app = builder.Build();
 

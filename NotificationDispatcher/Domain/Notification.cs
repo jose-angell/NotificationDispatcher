@@ -1,0 +1,133 @@
+using System.Net.Mail;
+
+namespace NotificationDispatcher.Domain;
+
+public class Notification
+{
+    public const string ProcessingTimeoutError = "Processing timeout";
+
+    public Guid Id { get; private set; }
+    public string Sender { get; private set; }
+    public string Recipient { get; private set; }
+    public string Subject { get; private set; }
+    public string Message { get; private set; }
+    public NotificationStatus Status { get; private set; }
+    public int AttemptCount { get; private set; }
+    public DateTime? LastAttemptAt { get; private set; }
+    public DateTime? NextAttemptAt { get; private set; }
+    public string? LastError { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+    public DateTime? UpdatedAt { get; private set; }
+    public DateTime? SentAt { get; private set; }
+
+    public Notification(string sender, string recipient, string subject, string message, DateTime utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sender);
+        ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
+        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+
+        if (!IsValidEmail(sender))
+            throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
+        if (!IsValidEmail(recipient))
+            throw new ArgumentException("Recipient is not a valid email address.", nameof(recipient));
+
+        Id = Guid.NewGuid();
+        Sender = sender;
+        Recipient = recipient;
+        Subject = subject;
+        Message = message;
+        Status = NotificationStatus.Pending;
+        AttemptCount = 0;
+        CreatedAt = utcNow;
+    }
+
+    public bool CanProcess(DateTime utcNow, int maxAttempts) =>
+        Status == NotificationStatus.Pending
+        && AttemptCount < maxAttempts
+        && (NextAttemptAt is null || NextAttemptAt <= utcNow);
+
+    public void StartProcessing(DateTime utcNow, int maxAttempts)
+    {
+        if (!CanProcess(utcNow, maxAttempts))
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be processed (status {Status}, attempts {AttemptCount}/{maxAttempts}, next attempt at {NextAttemptAt:O}).");
+
+        Status = NotificationStatus.Processing;
+        AttemptCount++;
+        LastAttemptAt = utcNow;
+        NextAttemptAt = null;
+        UpdatedAt = utcNow;
+    }
+
+    public void MarkAsSent(DateTime utcNow)
+    {
+        if (Status != NotificationStatus.Processing)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be marked as sent from status {Status}.");
+
+        Status = NotificationStatus.Sent;
+        SentAt = utcNow;
+        LastError = null;
+        UpdatedAt = utcNow;
+    }
+
+    public void MarkAsFailed(string error, DateTime utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+
+        if (Status != NotificationStatus.Processing)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be marked as failed from status {Status}.");
+
+        Status = NotificationStatus.Failed;
+        LastError = error;
+        UpdatedAt = utcNow;
+    }
+
+    public void ScheduleRetry(string error, DateTime nextAttemptAt, DateTime utcNow, int maxAttempts)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        if (nextAttemptAt < utcNow)
+            throw new ArgumentException("Next attempt cannot be earlier than the current time.", nameof(nextAttemptAt));
+
+        if (Status != NotificationStatus.Processing)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot schedule a retry from status {Status}.");
+        if (AttemptCount >= maxAttempts)
+            throw new InvalidOperationException(
+                $"Notification {Id} has no attempts left ({AttemptCount}/{maxAttempts}); use MarkAsFailed.");
+
+        Status = NotificationStatus.Pending;
+        LastError = error;
+        NextAttemptAt = nextAttemptAt;
+        UpdatedAt = utcNow;
+    }
+
+    public bool IsProcessingExpired(DateTime utcNow, TimeSpan timeout) =>
+        Status == NotificationStatus.Processing
+        && LastAttemptAt is not null
+        && LastAttemptAt.Value + timeout <= utcNow;
+
+    public void RecoverFromTimeout(DateTime utcNow, TimeSpan timeout, int maxAttempts)
+    {
+        if (!IsProcessingExpired(utcNow, timeout))
+            throw new InvalidOperationException(
+                $"Notification {Id} has not exceeded the processing timeout (status {Status}, last attempt at {LastAttemptAt:O}).");
+
+        LastError = ProcessingTimeoutError;
+        if (AttemptCount < maxAttempts)
+        {
+            Status = NotificationStatus.Pending;
+            NextAttemptAt = utcNow;
+        }
+        else
+        {
+            Status = NotificationStatus.Failed;
+        }
+        UpdatedAt = utcNow;
+    }
+
+    private static bool IsValidEmail(string value) =>
+        MailAddress.TryCreate(value, out var address) && address.Address == value;
+}
