@@ -1,6 +1,6 @@
 # SPEC 03 — Persistencia con EF Core y PostgreSQL
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 01, SPEC 02
 > **Date:** 2026-12-21
 > **Objective:** Añadir en `NotificationDispatcher/Persistence` un `AppDbContext` con EF Core y Npgsql, mapear `Notification` con Fluent API a la tabla `notifications` y generar la migración inicial.
@@ -97,19 +97,19 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] Existen `NotificationDispatcher/Persistence/AppDbContext.cs` y `NotificationDispatcher/Persistence/Configurations/NotificationConfiguration.cs`.
-- [ ] `Notification` no tiene atributos de EF Core y su único cambio es el constructor privado sin parámetros.
-- [ ] `.config/dotnet-tools.json` contiene `dotnet-ef` y `dotnet tool restore` lo instala.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests existentes.
-- [ ] Existe la migración `InitialCreate` en `NotificationDispatcher/Persistence/Migrations`.
-- [ ] `dotnet ef database update --project NotificationDispatcher` termina sin errores contra el Postgres de la SPEC 01.
-- [ ] `\d notifications` en `psql` muestra las 13 columnas con los nombres, tipos y nulabilidad de la tabla del modelo.
-- [ ] `status` es `character varying(20)` y guarda el texto del enum (por ejemplo `Pending`).
-- [ ] Existe el índice `ix_notifications_status_next_attempt_at` sobre (`status`, `next_attempt_at`).
-- [ ] `appsettings.json` no contiene connection string; `appsettings.Development.json` sí.
-- [ ] `Program.cs` registra `AppDbContext` y la API arranca con `dotnet run --project NotificationDispatcher`.
-- [ ] `README.md` explica cómo crear y aplicar migraciones.
+- [x] Existen `NotificationDispatcher/Persistence/AppDbContext.cs` y `NotificationDispatcher/Persistence/Configurations/NotificationConfiguration.cs`.
+- [x] `Notification` no tiene atributos de EF Core y su único cambio es el constructor privado sin parámetros.
+- [x] `.config/dotnet-tools.json` contiene `dotnet-ef` y `dotnet tool restore` lo instala.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests existentes.
+- [x] Existe la migración `InitialCreate` en `NotificationDispatcher/Persistence/Migrations`.
+- [x] `dotnet ef database update --project NotificationDispatcher` termina sin errores contra el Postgres de la SPEC 01.
+- [x] `\d notifications` en `psql` muestra las 13 columnas con los nombres, tipos y nulabilidad de la tabla del modelo.
+- [x] `status` es `character varying(20)` y guarda el texto del enum (por ejemplo `Pending`).
+- [x] Existe el índice `ix_notifications_status_next_attempt_at` sobre (`status`, `next_attempt_at`).
+- [x] `appsettings.json` no contiene connection string; `appsettings.Development.json` sí.
+- [x] `Program.cs` registra `AppDbContext` y la API arranca con `dotnet run --project NotificationDispatcher`.
+- [x] `README.md` explica cómo crear y aplicar migraciones.
 
 ## Decisiones
 

@@ -20,6 +20,15 @@ public class Notification
     public DateTime? UpdatedAt { get; private set; }
     public DateTime? SentAt { get; private set; }
 
+    // Solo para EF Core: materializa la entidad y luego asigna las propiedades.
+    private Notification()
+    {
+        Sender = null!;
+        Recipient = null!;
+        Subject = null!;
+        Message = null!;
+    }
+
     public Notification(string sender, string recipient, string subject, string message, DateTime utcNow)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sender);
