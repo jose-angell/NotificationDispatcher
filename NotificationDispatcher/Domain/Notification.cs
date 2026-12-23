@@ -49,6 +49,23 @@ public class Notification
         CreatedAt = utcNow;
     }
 
+    public void AssignSender(string sender, DateTime utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sender);
+        if (!IsValidEmail(sender))
+            throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
+
+        if (Status != NotificationStatus.Pending)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot change its sender from status {Status}.");
+
+        if (string.Equals(Sender, sender, StringComparison.Ordinal))
+            return;
+
+        Sender = sender;
+        UpdatedAt = utcNow;
+    }
+
     public bool CanProcess(DateTime utcNow, int maxAttempts) =>
         Status == NotificationStatus.Pending
         && HasValidSender
