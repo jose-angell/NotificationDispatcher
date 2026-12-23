@@ -61,7 +61,6 @@ namespace NotificationDispatcher.Persistence.Migrations
                         .HasColumnName("recipient");
 
                     b.Property<string>("Sender")
-                        .IsRequired()
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)")
                         .HasColumnName("sender");

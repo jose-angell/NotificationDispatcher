@@ -7,7 +7,7 @@ public class Notification
     public const string ProcessingTimeoutError = "Processing timeout";
 
     public Guid Id { get; private set; }
-    public string Sender { get; private set; }
+    public string? Sender { get; private set; }
     public string Recipient { get; private set; }
     public string Subject { get; private set; }
     public string Message { get; private set; }
@@ -23,20 +23,18 @@ public class Notification
     // Solo para EF Core: materializa la entidad y luego asigna las propiedades.
     private Notification()
     {
-        Sender = null!;
         Recipient = null!;
         Subject = null!;
         Message = null!;
     }
 
-    public Notification(string sender, string recipient, string subject, string message, DateTime utcNow)
+    public Notification(string? sender, string recipient, string subject, string message, DateTime utcNow)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sender);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
-        if (!IsValidEmail(sender))
+        if (sender is not null && !IsValidEmail(sender))
             throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
         if (!IsValidEmail(recipient))
             throw new ArgumentException("Recipient is not a valid email address.", nameof(recipient));
@@ -51,16 +49,37 @@ public class Notification
         CreatedAt = utcNow;
     }
 
+    public void AssignSender(string sender, DateTime utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sender);
+        if (!IsValidEmail(sender))
+            throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
+
+        if (Status != NotificationStatus.Pending)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot change its sender from status {Status}.");
+
+        if (string.Equals(Sender, sender, StringComparison.Ordinal))
+            return;
+
+        Sender = sender;
+        UpdatedAt = utcNow;
+    }
+
     public bool CanProcess(DateTime utcNow, int maxAttempts) =>
         Status == NotificationStatus.Pending
+        && HasValidSender
         && AttemptCount < maxAttempts
         && (NextAttemptAt is null || NextAttemptAt <= utcNow);
 
     public void StartProcessing(DateTime utcNow, int maxAttempts)
     {
         if (!CanProcess(utcNow, maxAttempts))
+        {
+            var reason = HasValidSender ? string.Empty : " It has no valid sender.";
             throw new InvalidOperationException(
-                $"Notification {Id} cannot be processed (status {Status}, attempts {AttemptCount}/{maxAttempts}, next attempt at {NextAttemptAt:O}).");
+                $"Notification {Id} cannot be processed (status {Status}, attempts {AttemptCount}/{maxAttempts}, next attempt at {NextAttemptAt:O}).{reason}");
+        }
 
         Status = NotificationStatus.Processing;
         AttemptCount++;
@@ -136,6 +155,8 @@ public class Notification
         }
         UpdatedAt = utcNow;
     }
+
+    private bool HasValidSender => Sender is not null && IsValidEmail(Sender);
 
     private static bool IsValidEmail(string value) =>
         MailAddress.TryCreate(value, out var address) && address.Address == value;

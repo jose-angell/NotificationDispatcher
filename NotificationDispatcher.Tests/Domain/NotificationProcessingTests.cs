@@ -81,6 +81,30 @@ public class NotificationProcessingTests
     public void StartProcessing_WhenAttemptsExhausted_Throws() =>
         Assert.Throws<InvalidOperationException>(() => NewNotification().StartProcessing(Now, maxAttempts: 0));
 
+    // Sender
+
+    private static Notification NewWithoutSender() =>
+        new(null, "to@example.com", "Hi", "Body", Now);
+
+    [Fact]
+    public void CanProcess_WithoutSender_ReturnsFalse() =>
+        Assert.False(NewWithoutSender().CanProcess(Now, MaxAttempts));
+
+    [Fact]
+    public void StartProcessing_WithoutSender_ThrowsAndKeepsState()
+    {
+        var n = NewWithoutSender();
+
+        var ex = Assert.Throws<InvalidOperationException>(() => n.StartProcessing(Now, MaxAttempts));
+
+        Assert.Contains("sender", ex.Message);
+        Assert.Equal(NotificationStatus.Pending, n.Status);
+        Assert.Equal(0, n.AttemptCount);
+        Assert.Null(n.LastAttemptAt);
+        Assert.Null(n.LastError);
+        Assert.Null(n.UpdatedAt);
+    }
+
     // MarkAsSent
 
     [Fact]
