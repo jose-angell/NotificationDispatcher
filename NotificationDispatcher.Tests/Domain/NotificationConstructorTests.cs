@@ -36,12 +36,20 @@ public class NotificationConstructorTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Constructor_RejectsEmptySender(string? sender) =>
+    public void Constructor_RejectsEmptySender(string sender) =>
         Assert.ThrowsAny<ArgumentException>(() =>
-            new Notification(sender!, "to@example.com", "Hi", "Body", Now));
+            new Notification(sender, "to@example.com", "Hi", "Body", Now));
+
+    [Fact]
+    public void Constructor_AcceptsNullSender()
+    {
+        var n = new Notification(null, "to@example.com", "Hi", "Body", Now);
+
+        Assert.Null(n.Sender);
+        Assert.Equal(NotificationStatus.Pending, n.Status);
+    }
 
     [Theory]
     [InlineData(null)]
