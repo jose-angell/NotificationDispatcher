@@ -18,7 +18,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
         builder.Property(n => n.Sender)
             .HasColumnName("sender")
             .HasMaxLength(320)
-            .IsRequired();
+            .IsRequired(false);
 
         builder.Property(n => n.Recipient)
             .HasColumnName("recipient")
