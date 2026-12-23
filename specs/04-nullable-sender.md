@@ -1,6 +1,6 @@
 # SPEC 04 — Remitente opcional en Notification
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 02, SPEC 03
 > **Date:** 2026-12-22
 > **Objective:** Permitir crear una `Notification` sin `Sender` y asignarlo antes de cada intento, impidiendo que comience su procesamiento sin un remitente válido.
@@ -95,23 +95,23 @@ Si no hay remitente configurado, se omite el paso 1. Con un `Sender` válido pre
 
 ## Criterios de aceptación
 
-- [ ] `Notification.Sender` es `string?` con setter privado.
-- [ ] El constructor con `sender` `null` crea una notificación `Pending` con `Sender` en `null`.
-- [ ] El constructor lanza `ArgumentException` con `sender` vacío, con espacios o con un email inválido.
-- [ ] `CanProcess` devuelve `false` para una notificación `Pending` sin remitente, y `true` tras `AssignSender` con un email válido.
-- [ ] `StartProcessing` sin remitente lanza `InvalidOperationException` con un mensaje que menciona el remitente.
-- [ ] Tras ese fallo, la notificación sigue en `Pending` con `AttemptCount = 0` y `LastError` en `null`.
-- [ ] `AssignSender` con un remitente distinto reemplaza `Sender` y fija `UpdatedAt = utcNow`.
-- [ ] `AssignSender` con el mismo remitente no modifica `UpdatedAt`.
-- [ ] `AssignSender` lanza `ArgumentException` con null, vacío, espacios o un email inválido.
-- [ ] `AssignSender` lanza `InvalidOperationException` en `Processing`, `Sent` y `Failed`.
-- [ ] Tras un `ScheduleRetry`, `AssignSender` permite cambiar el remitente antes del siguiente intento.
-- [ ] La migración `MakeSenderNullable` solo altera la columna `sender` y se aplica sin errores.
-- [ ] `\d notifications` en `psql` muestra `sender` como `character varying(320)` nulable.
-- [ ] `NotificationProcessingOptions` tiene `Sender` de tipo `string?`, y `appsettings.json` contiene `NotificationProcessing:Sender` en `null`.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests.
-- [ ] La API arranca con `dotnet run --project NotificationDispatcher`.
+- [x] `Notification.Sender` es `string?` con setter privado.
+- [x] El constructor con `sender` `null` crea una notificación `Pending` con `Sender` en `null`.
+- [x] El constructor lanza `ArgumentException` con `sender` vacío, con espacios o con un email inválido.
+- [x] `CanProcess` devuelve `false` para una notificación `Pending` sin remitente, y `true` tras `AssignSender` con un email válido.
+- [x] `StartProcessing` sin remitente lanza `InvalidOperationException` con un mensaje que menciona el remitente.
+- [x] Tras ese fallo, la notificación sigue en `Pending` con `AttemptCount = 0` y `LastError` en `null`.
+- [x] `AssignSender` con un remitente distinto reemplaza `Sender` y fija `UpdatedAt = utcNow`.
+- [x] `AssignSender` con el mismo remitente no modifica `UpdatedAt`.
+- [x] `AssignSender` lanza `ArgumentException` con null, vacío, espacios o un email inválido.
+- [x] `AssignSender` lanza `InvalidOperationException` en `Processing`, `Sent` y `Failed`.
+- [x] Tras un `ScheduleRetry`, `AssignSender` permite cambiar el remitente antes del siguiente intento.
+- [x] La migración `MakeSenderNullable` solo altera la columna `sender` y se aplica sin errores.
+- [x] `\d notifications` en `psql` muestra `sender` como `character varying(320)` nulable.
+- [x] `NotificationProcessingOptions` tiene `Sender` de tipo `string?`, y `appsettings.json` contiene `NotificationProcessing:Sender` en `null`.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests.
+- [x] La API arranca con `dotnet run --project NotificationDispatcher`.
 
 ## Decisiones
 
