@@ -6,20 +6,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 NotificationDispatcher is an early-stage ASP.NET Core minimal API (.NET 10, nullable + implicit usings enabled) backed by PostgreSQL through EF Core.
 
-Done: the `Notification` domain entity, its persistence and the create / get / cancel use cases. Not done yet: HTTP endpoints for those use cases, the sending worker, custom exceptions and a global exception handler. `Program.cs` still exposes only the template `/weatherforecast` endpoint.
+Done: the `Notification` domain entity, its persistence, the create / get / cancel use cases, custom exceptions and global error handling. Not done yet: HTTP endpoints for those use cases and the sending worker. `Program.cs` still exposes only the template `/weatherforecast` endpoint.
 
 The solution `NotificationDispatcher.slnx` (XML format) holds two projects:
 
 - `NotificationDispatcher/` — the API.
   - `Domain/` — `Notification` and `NotificationStatus`. State changes go through methods on the entity; setters are private.
+  - `Domain/Exceptions/` — `DomainException`, `NotFoundException` and `ConflictException`.
+  - `ErrorHandling/` — `GlobalExceptionHandler` and the `AddErrorHandling` / `UseErrorHandling` extensions. `UseErrorHandling` goes first in the pipeline.
   - `Application/` — `NotificationService` (the use cases) and its request/response records.
   - `Persistence/` — `AppDbContext`, Fluent API configurations and migrations.
   - `Options/` — `NotificationProcessingOptions` (section `NotificationProcessing` in `appsettings.json`).
-- `NotificationDispatcher.Tests/` — xUnit tests for the domain and the application service (the latter with EF Core InMemory).
+- `NotificationDispatcher.Tests/` — xUnit tests for the domain, the application service (with EF Core InMemory) and the exception handler (with `TestServer`).
 
 ## Conventions
 
 - Use cases use `AppDbContext` directly. Do not add repositories, Unit of Work, MediatR or other patterns without asking first.
+- Errors: throw `DomainException` for invalid data (400), `NotFoundException` for a missing resource (404) and `ConflictException` when the state, the attempts or the time do not allow the operation (409). Standard exceptions such as `ArgumentException` end up as 500. The handler turns them into `ProblemDetails`; the messages of the three custom ones reach the client, so keep sensitive data out of them.
 - Domain rules live in the entity. It takes the current UTC time as a parameter (`utcNow`) and never reads the clock or the configuration.
 - The sender is not part of the create request. It comes from `NotificationProcessing:Sender` and is assigned with `AssignSender` before each send attempt (the order of calls is defined in SPEC 04).
 - EF mapping goes in `IEntityTypeConfiguration` classes with explicit snake_case names, no data annotations.

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Application;
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 using NotificationDispatcher.Persistence;
 
 namespace NotificationDispatcher.Tests.Application;
@@ -44,7 +45,7 @@ public class NotificationServiceTests
         await using var writeContext = NewContext();
         var service = new NotificationService(writeContext);
 
-        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<DomainException>(() =>
             service.CreateNotificationAsync(new CreateNotificationRequest(recipient, subject, message)));
 
         await using var readContext = NewContext();
@@ -89,7 +90,7 @@ public class NotificationServiceTests
         await using var context = NewContext();
         var service = new NotificationService(context);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<NotFoundException>(() =>
             service.GetNotificationByIdAsync(Guid.NewGuid()));
     }
 
@@ -124,7 +125,7 @@ public class NotificationServiceTests
         await using var context = NewContext();
         var service = new NotificationService(context);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<NotFoundException>(() =>
             service.CancelNotificationAsync(Guid.NewGuid()));
     }
 
@@ -137,6 +138,6 @@ public class NotificationServiceTests
             new CreateNotificationRequest("to@example.com", "Hi", "Body"));
         await service.CancelNotificationAsync(id);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CancelNotificationAsync(id));
+        await Assert.ThrowsAsync<ConflictException>(() => service.CancelNotificationAsync(id));
     }
 }

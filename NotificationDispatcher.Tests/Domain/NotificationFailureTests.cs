@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -34,7 +35,7 @@ public class NotificationFailureTests
 
     [Fact]
     public void MarkAsFailed_WhenPending_Throws() =>
-        Assert.Throws<InvalidOperationException>(() => NewNotification().MarkAsFailed("boom", Now));
+        Assert.Throws<ConflictException>(() => NewNotification().MarkAsFailed("boom", Now));
 
     [Fact]
     public void MarkAsFailed_WhenAlreadyFailed_Throws()
@@ -42,7 +43,7 @@ public class NotificationFailureTests
         var n = NewProcessing();
         n.MarkAsFailed("boom", Now);
 
-        Assert.Throws<InvalidOperationException>(() => n.MarkAsFailed("boom", Now));
+        Assert.Throws<ConflictException>(() => n.MarkAsFailed("boom", Now));
     }
 
     [Theory]
@@ -50,7 +51,7 @@ public class NotificationFailureTests
     [InlineData("")]
     [InlineData("   ")]
     public void MarkAsFailed_RejectsEmptyError(string? error) =>
-        Assert.ThrowsAny<ArgumentException>(() => NewProcessing().MarkAsFailed(error!, Now));
+        Assert.Throws<DomainException>(() => NewProcessing().MarkAsFailed(error!, Now));
 
     // ScheduleRetry
 
@@ -72,7 +73,7 @@ public class NotificationFailureTests
 
     [Fact]
     public void ScheduleRetry_WhenPending_Throws() =>
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<ConflictException>(() =>
             NewNotification().ScheduleRetry("boom", Now.AddMinutes(1), Now, MaxAttempts));
 
     [Fact]
@@ -83,7 +84,7 @@ public class NotificationFailureTests
         n.StartProcessing(Now, MaxAttempts);
 
         Assert.Equal(2, n.AttemptCount);
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<ConflictException>(() =>
             n.ScheduleRetry("second", Now.AddMinutes(1), Now, MaxAttempts));
     }
 
@@ -92,12 +93,12 @@ public class NotificationFailureTests
     [InlineData("")]
     [InlineData("   ")]
     public void ScheduleRetry_RejectsEmptyError(string? error) =>
-        Assert.ThrowsAny<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             NewProcessing().ScheduleRetry(error!, Now.AddMinutes(1), Now, MaxAttempts));
 
     [Fact]
     public void ScheduleRetry_RejectsNextAttemptInThePast() =>
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             NewProcessing().ScheduleRetry("boom", Now.AddSeconds(-1), Now, MaxAttempts));
 
     // CanProcess / StartProcessing with NextAttemptAt
@@ -128,7 +129,7 @@ public class NotificationFailureTests
         var n = NewProcessing();
         n.ScheduleRetry("boom", Now.AddMinutes(5), Now, MaxAttempts);
 
-        Assert.Throws<InvalidOperationException>(() => n.StartProcessing(Now.AddMinutes(1), MaxAttempts));
+        Assert.Throws<ConflictException>(() => n.StartProcessing(Now.AddMinutes(1), MaxAttempts));
     }
 
     [Fact]
