@@ -5,6 +5,8 @@ namespace NotificationDispatcher.Domain;
 public class Notification
 {
     public const string ProcessingTimeoutError = "Processing timeout";
+    public const int RecipientMaxLength = 320;
+    public const int SubjectMaxLength = 200;
 
     public Guid Id { get; private set; }
     public string? Sender { get; private set; }
@@ -38,6 +40,10 @@ public class Notification
             throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
         if (!IsValidEmail(recipient))
             throw new ArgumentException("Recipient is not a valid email address.", nameof(recipient));
+        if (recipient.Length > RecipientMaxLength)
+            throw new ArgumentException($"Recipient cannot exceed {RecipientMaxLength} characters.", nameof(recipient));
+        if (subject.Length > SubjectMaxLength)
+            throw new ArgumentException($"Subject cannot exceed {SubjectMaxLength} characters.", nameof(subject));
 
         Id = Guid.NewGuid();
         Sender = sender;
@@ -63,6 +69,17 @@ public class Notification
             return;
 
         Sender = sender;
+        UpdatedAt = utcNow;
+    }
+
+    public void Cancel(DateTime utcNow)
+    {
+        if (Status != NotificationStatus.Pending)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be cancelled from status {Status}.");
+
+        Status = NotificationStatus.Cancelled;
+        NextAttemptAt = null;
         UpdatedAt = utcNow;
     }
 

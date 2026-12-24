@@ -5,5 +5,6 @@ public enum NotificationStatus
     Pending,
     Processing,
     Sent,
-    Failed
+    Failed,
+    Cancelled
 }

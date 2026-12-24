@@ -22,12 +22,12 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.Property(n => n.Recipient)
             .HasColumnName("recipient")
-            .HasMaxLength(320)
+            .HasMaxLength(Notification.RecipientMaxLength)
             .IsRequired();
 
         builder.Property(n => n.Subject)
             .HasColumnName("subject")
-            .HasMaxLength(200)
+            .HasMaxLength(Notification.SubjectMaxLength)
             .IsRequired();
 
         builder.Property(n => n.Message)

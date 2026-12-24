@@ -92,4 +92,37 @@ public class NotificationConstructorTests
     public void Constructor_RejectsInvalidRecipient(string recipient) =>
         Assert.Throws<ArgumentException>(() =>
             new Notification("from@example.com", recipient, "Hi", "Body", Now));
+
+    [Fact]
+    public void Constructor_AcceptsSubjectAtMaxLength()
+    {
+        var subject = new string('a', Notification.SubjectMaxLength);
+
+        var n = new Notification("from@example.com", "to@example.com", subject, "Body", Now);
+
+        Assert.Equal(subject, n.Subject);
+    }
+
+    [Fact]
+    public void Constructor_RejectsTooLongSubject()
+    {
+        var subject = new string('a', Notification.SubjectMaxLength + 1);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new Notification("from@example.com", "to@example.com", subject, "Body", Now));
+
+        Assert.Equal("subject", ex.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_RejectsTooLongRecipient()
+    {
+        var recipient = new string('a', Notification.RecipientMaxLength) + "@example.com";
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new Notification("from@example.com", recipient, "Hi", "Body", Now));
+
+        Assert.Equal("recipient", ex.ParamName);
+        Assert.Contains("exceed", ex.Message);
+    }
 }

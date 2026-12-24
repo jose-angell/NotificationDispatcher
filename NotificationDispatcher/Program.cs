@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NotificationDispatcher.Application;
 using NotificationDispatcher.Options;
 using NotificationDispatcher.Persistence;
 
@@ -10,6 +11,8 @@ builder.Services.Configure<NotificationProcessingOptions>(
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("NotificationDispatcher")));
+
+builder.Services.AddScoped<NotificationService>();
 
 var app = builder.Build();
 
