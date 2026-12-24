@@ -72,6 +72,17 @@ public class Notification
         UpdatedAt = utcNow;
     }
 
+    public void Cancel(DateTime utcNow)
+    {
+        if (Status != NotificationStatus.Pending)
+            throw new InvalidOperationException(
+                $"Notification {Id} cannot be cancelled from status {Status}.");
+
+        Status = NotificationStatus.Cancelled;
+        NextAttemptAt = null;
+        UpdatedAt = utcNow;
+    }
+
     public bool CanProcess(DateTime utcNow, int maxAttempts) =>
         Status == NotificationStatus.Pending
         && HasValidSender
