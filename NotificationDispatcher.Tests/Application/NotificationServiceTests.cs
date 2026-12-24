@@ -92,4 +92,51 @@ public class NotificationServiceTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             service.GetNotificationByIdAsync(Guid.NewGuid()));
     }
+
+    [Fact]
+    public async Task CancelNotificationAsync_SavesCancelledStatus()
+    {
+        var now = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+        var notification = new Notification("from@example.com", "to@example.com", "Hi", "Body", now);
+        notification.StartProcessing(now, maxAttempts: 2);
+        notification.ScheduleRetry("boom", now.AddMinutes(5), now, maxAttempts: 2);
+
+        await using var seedContext = NewContext();
+        seedContext.Notifications.Add(notification);
+        await seedContext.SaveChangesAsync();
+
+        await using var writeContext = NewContext();
+        var before = DateTime.UtcNow;
+        await new NotificationService(writeContext).CancelNotificationAsync(notification.Id);
+        var after = DateTime.UtcNow;
+
+        await using var readContext = NewContext();
+        var saved = await readContext.Notifications.SingleAsync();
+        Assert.Equal(NotificationStatus.Cancelled, saved.Status);
+        Assert.Null(saved.NextAttemptAt);
+        Assert.NotNull(saved.UpdatedAt);
+        Assert.InRange(saved.UpdatedAt.Value, before, after);
+    }
+
+    [Fact]
+    public async Task CancelNotificationAsync_WithUnknownId_Throws()
+    {
+        await using var context = NewContext();
+        var service = new NotificationService(context);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.CancelNotificationAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task CancelNotificationAsync_WhenAlreadyCancelled_Throws()
+    {
+        await using var context = NewContext();
+        var service = new NotificationService(context);
+        var id = await service.CreateNotificationAsync(
+            new CreateNotificationRequest("to@example.com", "Hi", "Body"));
+        await service.CancelNotificationAsync(id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CancelNotificationAsync(id));
+    }
 }

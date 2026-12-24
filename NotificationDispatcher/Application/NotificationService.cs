@@ -37,4 +37,14 @@ public class NotificationService(AppDbContext dbContext)
 
         return response ?? throw new KeyNotFoundException($"Notification {id} was not found.");
     }
+
+    public async Task CancelNotificationAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var notification = await dbContext.Notifications
+            .SingleOrDefaultAsync(n => n.Id == id, cancellationToken)
+            ?? throw new KeyNotFoundException($"Notification {id} was not found.");
+
+        notification.Cancel(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }
