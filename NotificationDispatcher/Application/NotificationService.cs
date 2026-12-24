@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 using NotificationDispatcher.Persistence;
 
 namespace NotificationDispatcher.Application;
@@ -35,14 +36,14 @@ public class NotificationService(AppDbContext dbContext)
                 n.SentAt))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return response ?? throw new KeyNotFoundException($"Notification {id} was not found.");
+        return response ?? throw new NotFoundException($"Notification {id} was not found.");
     }
 
     public async Task CancelNotificationAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var notification = await dbContext.Notifications
             .SingleOrDefaultAsync(n => n.Id == id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Notification {id} was not found.");
+            ?? throw new NotFoundException($"Notification {id} was not found.");
 
         notification.Cancel(DateTime.UtcNow);
         await dbContext.SaveChangesAsync(cancellationToken);

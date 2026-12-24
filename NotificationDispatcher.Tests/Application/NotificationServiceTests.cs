@@ -90,7 +90,7 @@ public class NotificationServiceTests
         await using var context = NewContext();
         var service = new NotificationService(context);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<NotFoundException>(() =>
             service.GetNotificationByIdAsync(Guid.NewGuid()));
     }
 
@@ -125,7 +125,7 @@ public class NotificationServiceTests
         await using var context = NewContext();
         var service = new NotificationService(context);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+        await Assert.ThrowsAsync<NotFoundException>(() =>
             service.CancelNotificationAsync(Guid.NewGuid()));
     }
 
