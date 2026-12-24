@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Domain;
 using NotificationDispatcher.Persistence;
 
@@ -16,5 +17,24 @@ public class NotificationService(AppDbContext dbContext)
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return notification.Id;
+    }
+
+    public async Task<NotificationResultResponse> GetNotificationByIdAsync(
+        Guid id, CancellationToken cancellationToken = default)
+    {
+        var response = await dbContext.Notifications
+            .AsNoTracking()
+            .Where(n => n.Id == id)
+            .Select(n => new NotificationResultResponse(
+                n.Id,
+                n.Status,
+                n.AttemptCount,
+                n.LastAttemptAt,
+                n.NextAttemptAt,
+                n.LastError,
+                n.SentAt))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return response ?? throw new KeyNotFoundException($"Notification {id} was not found.");
     }
 }

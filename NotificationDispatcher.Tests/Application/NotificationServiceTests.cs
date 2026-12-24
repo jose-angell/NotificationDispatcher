@@ -50,4 +50,46 @@ public class NotificationServiceTests
         await using var readContext = NewContext();
         Assert.Empty(await readContext.Notifications.ToListAsync());
     }
+
+    // Un reintento programado y un envío correcto cubren entre los dos todos los campos con valor.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetNotificationByIdAsync_ReturnsSavedResult(bool sent)
+    {
+        var now = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+        var notification = new Notification("from@example.com", "to@example.com", "Hi", "Body", now);
+        notification.StartProcessing(now, maxAttempts: 2);
+        if (sent)
+            notification.MarkAsSent(now.AddMinutes(1));
+        else
+            notification.ScheduleRetry("boom", now.AddMinutes(5), now, maxAttempts: 2);
+
+        await using var writeContext = NewContext();
+        writeContext.Notifications.Add(notification);
+        await writeContext.SaveChangesAsync();
+
+        await using var readContext = NewContext();
+        var response = await new NotificationService(readContext).GetNotificationByIdAsync(notification.Id);
+
+        var expected = new NotificationResultResponse(
+            notification.Id,
+            sent ? NotificationStatus.Sent : NotificationStatus.Pending,
+            AttemptCount: 1,
+            LastAttemptAt: now,
+            NextAttemptAt: sent ? null : now.AddMinutes(5),
+            LastError: sent ? null : "boom",
+            SentAt: sent ? now.AddMinutes(1) : null);
+        Assert.Equal(expected, response);
+    }
+
+    [Fact]
+    public async Task GetNotificationByIdAsync_WithUnknownId_Throws()
+    {
+        await using var context = NewContext();
+        var service = new NotificationService(context);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.GetNotificationByIdAsync(Guid.NewGuid()));
+    }
 }
