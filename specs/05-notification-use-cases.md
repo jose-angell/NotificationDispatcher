@@ -1,6 +1,6 @@
 # SPEC 05 — Casos de uso de notificaciones
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 02, SPEC 03, SPEC 04
 > **Date:** 2026-12-23
 > **Objective:** Añadir en `NotificationDispatcher/Application` un `NotificationService` que registre, consulte y cancele solicitudes de notificación usando `AppDbContext` directamente.
@@ -92,22 +92,22 @@ Cada test del servicio usa una base InMemory con nombre único. Las comprobacion
 
 ## Criterios de aceptación
 
-- [ ] `CreateNotificationAsync` con datos válidos guarda una fila `Pending` con `Sender` en `null` y `AttemptCount = 0`, y devuelve su `Id`.
-- [ ] `CreateNotificationAsync` con datos inválidos lanza `ArgumentException` y no guarda ninguna fila.
-- [ ] `CreateNotificationRequest` no tiene propiedad `Sender`.
-- [ ] El constructor de `Notification` acepta un `subject` de 200 caracteres y lanza `ArgumentException` con 201.
-- [ ] El constructor de `Notification` lanza `ArgumentException` con un `recipient` de más de 320 caracteres.
-- [ ] `GetNotificationByIdAsync` devuelve los siete campos de `NotificationResultResponse` con los valores guardados.
-- [ ] `GetNotificationByIdAsync` y `CancelNotificationAsync` lanzan `KeyNotFoundException` con un `Id` inexistente.
-- [ ] `CancelNotificationAsync` sobre una notificación `Pending` guarda `Status = Cancelled`, `NextAttemptAt = null` y `UpdatedAt` con valor.
-- [ ] `Cancel` funciona tras un `ScheduleRetry` y conserva `AttemptCount`, `LastAttemptAt` y `LastError`.
-- [ ] `Cancel` lanza `InvalidOperationException` en `Processing`, `Sent`, `Failed` y `Cancelled`, sin modificar la entidad.
-- [ ] `CanProcess` devuelve `false` para una notificación `Cancelled` con remitente válido.
-- [ ] `NotificationService` recibe `AppDbContext` por constructor, y no existen repositorios, Unit of Work ni interfaz del servicio.
-- [ ] `dotnet ef migrations has-pending-model-changes --project NotificationDispatcher` indica que no hay cambios pendientes.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests.
-- [ ] La API arranca con `dotnet run --project NotificationDispatcher`.
+- [x] `CreateNotificationAsync` con datos válidos guarda una fila `Pending` con `Sender` en `null` y `AttemptCount = 0`, y devuelve su `Id`.
+- [x] `CreateNotificationAsync` con datos inválidos lanza `ArgumentException` y no guarda ninguna fila.
+- [x] `CreateNotificationRequest` no tiene propiedad `Sender`.
+- [x] El constructor de `Notification` acepta un `subject` de 200 caracteres y lanza `ArgumentException` con 201.
+- [x] El constructor de `Notification` lanza `ArgumentException` con un `recipient` de más de 320 caracteres.
+- [x] `GetNotificationByIdAsync` devuelve los siete campos de `NotificationResultResponse` con los valores guardados.
+- [x] `GetNotificationByIdAsync` y `CancelNotificationAsync` lanzan `KeyNotFoundException` con un `Id` inexistente.
+- [x] `CancelNotificationAsync` sobre una notificación `Pending` guarda `Status = Cancelled`, `NextAttemptAt = null` y `UpdatedAt` con valor.
+- [x] `Cancel` funciona tras un `ScheduleRetry` y conserva `AttemptCount`, `LastAttemptAt` y `LastError`.
+- [x] `Cancel` lanza `InvalidOperationException` en `Processing`, `Sent`, `Failed` y `Cancelled`, sin modificar la entidad.
+- [x] `CanProcess` devuelve `false` para una notificación `Cancelled` con remitente válido.
+- [x] `NotificationService` recibe `AppDbContext` por constructor, y no existen repositorios, Unit of Work ni interfaz del servicio.
+- [x] `dotnet ef migrations has-pending-model-changes --project NotificationDispatcher` indica que no hay cambios pendientes.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests.
+- [x] La API arranca con `dotnet run --project NotificationDispatcher`.
 
 ## Decisiones
 
