@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Application;
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 using NotificationDispatcher.Persistence;
 
 namespace NotificationDispatcher.Tests.Application;
@@ -44,7 +45,7 @@ public class NotificationServiceTests
         await using var writeContext = NewContext();
         var service = new NotificationService(writeContext);
 
-        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<DomainException>(() =>
             service.CreateNotificationAsync(new CreateNotificationRequest(recipient, subject, message)));
 
         await using var readContext = NewContext();

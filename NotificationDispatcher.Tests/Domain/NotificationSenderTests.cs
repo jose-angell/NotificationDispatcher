@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -56,7 +57,7 @@ public class NotificationSenderTests
     {
         var n = NewNotification("old@example.com");
 
-        Assert.ThrowsAny<ArgumentException>(() => n.AssignSender(sender!, Now.AddMinutes(1)));
+        Assert.Throws<DomainException>(() => n.AssignSender(sender!, Now.AddMinutes(1)));
 
         Assert.Equal("old@example.com", n.Sender);
         Assert.Null(n.UpdatedAt);

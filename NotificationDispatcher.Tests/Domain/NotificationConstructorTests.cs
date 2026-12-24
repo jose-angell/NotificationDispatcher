@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -39,7 +40,7 @@ public class NotificationConstructorTests
     [InlineData("")]
     [InlineData("   ")]
     public void Constructor_RejectsEmptySender(string sender) =>
-        Assert.ThrowsAny<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             new Notification(sender, "to@example.com", "Hi", "Body", Now));
 
     [Fact]
@@ -56,7 +57,7 @@ public class NotificationConstructorTests
     [InlineData("")]
     [InlineData("   ")]
     public void Constructor_RejectsEmptyRecipient(string? recipient) =>
-        Assert.ThrowsAny<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             new Notification("from@example.com", recipient!, "Hi", "Body", Now));
 
     [Theory]
@@ -64,7 +65,7 @@ public class NotificationConstructorTests
     [InlineData("")]
     [InlineData("   ")]
     public void Constructor_RejectsEmptySubject(string? subject) =>
-        Assert.ThrowsAny<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             new Notification("from@example.com", "to@example.com", subject!, "Body", Now));
 
     [Theory]
@@ -72,7 +73,7 @@ public class NotificationConstructorTests
     [InlineData("")]
     [InlineData("   ")]
     public void Constructor_RejectsEmptyMessage(string? message) =>
-        Assert.ThrowsAny<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             new Notification("from@example.com", "to@example.com", "Hi", message!, Now));
 
     [Theory]
@@ -81,7 +82,7 @@ public class NotificationConstructorTests
     [InlineData("user@")]
     [InlineData("Name <from@example.com>")]
     public void Constructor_RejectsInvalidSender(string sender) =>
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             new Notification(sender, "to@example.com", "Hi", "Body", Now));
 
     [Theory]
@@ -90,7 +91,7 @@ public class NotificationConstructorTests
     [InlineData("@example.com")]
     [InlineData("Name <to@example.com>")]
     public void Constructor_RejectsInvalidRecipient(string recipient) =>
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             new Notification("from@example.com", recipient, "Hi", "Body", Now));
 
     [Fact]
@@ -108,10 +109,10 @@ public class NotificationConstructorTests
     {
         var subject = new string('a', Notification.SubjectMaxLength + 1);
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<DomainException>(() =>
             new Notification("from@example.com", "to@example.com", subject, "Body", Now));
 
-        Assert.Equal("subject", ex.ParamName);
+        Assert.Equal($"Subject cannot exceed {Notification.SubjectMaxLength} characters.", ex.Message);
     }
 
     [Fact]
@@ -119,10 +120,9 @@ public class NotificationConstructorTests
     {
         var recipient = new string('a', Notification.RecipientMaxLength) + "@example.com";
 
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<DomainException>(() =>
             new Notification("from@example.com", recipient, "Hi", "Body", Now));
 
-        Assert.Equal("recipient", ex.ParamName);
-        Assert.Contains("exceed", ex.Message);
+        Assert.Equal($"Recipient cannot exceed {Notification.RecipientMaxLength} characters.", ex.Message);
     }
 }

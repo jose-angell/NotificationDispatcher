@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -50,7 +51,7 @@ public class NotificationFailureTests
     [InlineData("")]
     [InlineData("   ")]
     public void MarkAsFailed_RejectsEmptyError(string? error) =>
-        Assert.ThrowsAny<ArgumentException>(() => NewProcessing().MarkAsFailed(error!, Now));
+        Assert.Throws<DomainException>(() => NewProcessing().MarkAsFailed(error!, Now));
 
     // ScheduleRetry
 
@@ -92,12 +93,12 @@ public class NotificationFailureTests
     [InlineData("")]
     [InlineData("   ")]
     public void ScheduleRetry_RejectsEmptyError(string? error) =>
-        Assert.ThrowsAny<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             NewProcessing().ScheduleRetry(error!, Now.AddMinutes(1), Now, MaxAttempts));
 
     [Fact]
     public void ScheduleRetry_RejectsNextAttemptInThePast() =>
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<DomainException>(() =>
             NewProcessing().ScheduleRetry("boom", Now.AddSeconds(-1), Now, MaxAttempts));
 
     // CanProcess / StartProcessing with NextAttemptAt

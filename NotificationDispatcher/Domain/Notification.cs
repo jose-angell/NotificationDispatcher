@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Domain;
 
@@ -32,18 +33,18 @@ public class Notification
 
     public Notification(string? sender, string recipient, string subject, string message, DateTime utcNow)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
-        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
-        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        ThrowIfMissing(recipient, "Recipient");
+        ThrowIfMissing(subject, "Subject");
+        ThrowIfMissing(message, "Message");
 
         if (sender is not null && !IsValidEmail(sender))
-            throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
+            throw new DomainException("Sender is not a valid email address.");
         if (!IsValidEmail(recipient))
-            throw new ArgumentException("Recipient is not a valid email address.", nameof(recipient));
+            throw new DomainException("Recipient is not a valid email address.");
         if (recipient.Length > RecipientMaxLength)
-            throw new ArgumentException($"Recipient cannot exceed {RecipientMaxLength} characters.", nameof(recipient));
+            throw new DomainException($"Recipient cannot exceed {RecipientMaxLength} characters.");
         if (subject.Length > SubjectMaxLength)
-            throw new ArgumentException($"Subject cannot exceed {SubjectMaxLength} characters.", nameof(subject));
+            throw new DomainException($"Subject cannot exceed {SubjectMaxLength} characters.");
 
         Id = Guid.NewGuid();
         Sender = sender;
@@ -57,9 +58,9 @@ public class Notification
 
     public void AssignSender(string sender, DateTime utcNow)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sender);
+        ThrowIfMissing(sender, "Sender");
         if (!IsValidEmail(sender))
-            throw new ArgumentException("Sender is not a valid email address.", nameof(sender));
+            throw new DomainException("Sender is not a valid email address.");
 
         if (Status != NotificationStatus.Pending)
             throw new InvalidOperationException(
@@ -119,7 +120,7 @@ public class Notification
 
     public void MarkAsFailed(string error, DateTime utcNow)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        ThrowIfMissing(error, "Error");
 
         if (Status != NotificationStatus.Processing)
             throw new InvalidOperationException(
@@ -132,9 +133,9 @@ public class Notification
 
     public void ScheduleRetry(string error, DateTime nextAttemptAt, DateTime utcNow, int maxAttempts)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        ThrowIfMissing(error, "Error");
         if (nextAttemptAt < utcNow)
-            throw new ArgumentException("Next attempt cannot be earlier than the current time.", nameof(nextAttemptAt));
+            throw new DomainException("Next attempt cannot be earlier than the current time.");
 
         if (Status != NotificationStatus.Processing)
             throw new InvalidOperationException(
@@ -171,6 +172,12 @@ public class Notification
             Status = NotificationStatus.Failed;
         }
         UpdatedAt = utcNow;
+    }
+
+    private static void ThrowIfMissing(string? value, string field)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new DomainException($"{field} is required.");
     }
 
     private bool HasValidSender => Sender is not null && IsValidEmail(Sender);
