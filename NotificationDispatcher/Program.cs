@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Application;
+using NotificationDispatcher.ErrorHandling;
 using NotificationDispatcher.Options;
 using NotificationDispatcher.Persistence;
 
@@ -13,10 +14,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("NotificationDispatcher")));
 
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddErrorHandling();
 
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+
+app.UseErrorHandling();
 
 app.UseHttpsRedirection();
 
