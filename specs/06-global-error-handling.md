@@ -1,6 +1,6 @@
 # SPEC 06 — Manejo global de errores
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 02, SPEC 04, SPEC 05
 > **Date:** 2026-12-23
 > **Objective:** Traducir en un único `IExceptionHandler` las excepciones personalizadas del dominio y cualquier error inesperado a respuestas HTTP `ProblemDetails`.
@@ -111,23 +111,23 @@ Los tests del paso 6 no usan `AppDbContext` ni necesitan PostgreSQL. El caso de 
 
 ## Criterios de aceptación
 
-- [ ] `DomainException`, `NotFoundException` y `ConflictException` heredan directamente de `Exception` y están en `NotificationDispatcher/Domain/Exceptions`.
-- [ ] En `NotificationDispatcher/Domain` y `NotificationDispatcher/Application` no queda ningún lanzamiento de `ArgumentException`, `InvalidOperationException` ni `KeyNotFoundException`.
-- [ ] `Notification` lanza `DomainException` con datos inválidos y `ConflictException` cuando la operación no está permitida, sin modificar la entidad.
-- [ ] `GetNotificationByIdAsync` y `CancelNotificationAsync` lanzan `NotFoundException` con un `Id` inexistente.
-- [ ] Un endpoint que lanza `DomainException`, `NotFoundException` o `ConflictException` responde 400, 404 o 409, con el mensaje en `detail`.
-- [ ] Un endpoint que lanza cualquier otra excepción, incluida `ArgumentException`, responde 500 con `detail` igual a `An unexpected error occurred.`.
-- [ ] La respuesta 500 no contiene el mensaje, el tipo ni el stack trace de la excepción, tampoco en `Development`.
-- [ ] Un JSON mal formado responde 400 con `ProblemDetails` en `Development` y en `Production`.
-- [ ] Una ruta inexistente responde 404 y un método no permitido responde 405, ambos con `ProblemDetails`.
-- [ ] Todas esas respuestas tienen `Content-Type: application/problem+json` e incluyen `type`, `title`, `status`, `instance` y `traceId`.
-- [ ] Una `ConflictException` en una petición con `Accept: text/html` responde 409, no 500.
-- [ ] Una excepción inesperada genera una sola entrada `Error` del manejador, con la excepción adjunta.
-- [ ] Una excepción personalizada genera una entrada `Warning` sin excepción adjunta y ninguna entrada `Error`.
-- [ ] `Program.cs` llama a `UseErrorHandling` antes que a cualquier otro middleware.
-- [ ] `CLAUDE.md` ya no lista las excepciones personalizadas ni el manejador global como pendientes.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos.
+- [x] `DomainException`, `NotFoundException` y `ConflictException` heredan directamente de `Exception` y están en `NotificationDispatcher/Domain/Exceptions`.
+- [x] En `NotificationDispatcher/Domain` y `NotificationDispatcher/Application` no queda ningún lanzamiento de `ArgumentException`, `InvalidOperationException` ni `KeyNotFoundException`.
+- [x] `Notification` lanza `DomainException` con datos inválidos y `ConflictException` cuando la operación no está permitida, sin modificar la entidad.
+- [x] `GetNotificationByIdAsync` y `CancelNotificationAsync` lanzan `NotFoundException` con un `Id` inexistente.
+- [x] Un endpoint que lanza `DomainException`, `NotFoundException` o `ConflictException` responde 400, 404 o 409, con el mensaje en `detail`.
+- [x] Un endpoint que lanza cualquier otra excepción, incluida `ArgumentException`, responde 500 con `detail` igual a `An unexpected error occurred.`.
+- [x] La respuesta 500 no contiene el mensaje, el tipo ni el stack trace de la excepción, tampoco en `Development`.
+- [x] Un JSON mal formado responde 400 con `ProblemDetails` en `Development` y en `Production`.
+- [x] Una ruta inexistente responde 404 y un método no permitido responde 405, ambos con `ProblemDetails`.
+- [x] Todas esas respuestas tienen `Content-Type: application/problem+json` e incluyen `type`, `title`, `status`, `instance` y `traceId`.
+- [x] Una `ConflictException` en una petición con `Accept: text/html` responde 409, no 500.
+- [x] Una excepción inesperada genera una sola entrada `Error` del manejador, con la excepción adjunta.
+- [x] Una excepción personalizada genera una entrada `Warning` sin excepción adjunta y ninguna entrada `Error`.
+- [x] `Program.cs` llama a `UseErrorHandling` antes que a cualquier otro middleware.
+- [x] `CLAUDE.md` ya no lista las excepciones personalizadas ni el manejador global como pendientes.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos.
 
 ## Decisiones
 
