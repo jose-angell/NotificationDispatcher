@@ -63,7 +63,7 @@ public class Notification
             throw new DomainException("Sender is not a valid email address.");
 
         if (Status != NotificationStatus.Pending)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} cannot change its sender from status {Status}.");
 
         if (string.Equals(Sender, sender, StringComparison.Ordinal))
@@ -76,7 +76,7 @@ public class Notification
     public void Cancel(DateTime utcNow)
     {
         if (Status != NotificationStatus.Pending)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} cannot be cancelled from status {Status}.");
 
         Status = NotificationStatus.Cancelled;
@@ -95,7 +95,7 @@ public class Notification
         if (!CanProcess(utcNow, maxAttempts))
         {
             var reason = HasValidSender ? string.Empty : " It has no valid sender.";
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} cannot be processed (status {Status}, attempts {AttemptCount}/{maxAttempts}, next attempt at {NextAttemptAt:O}).{reason}");
         }
 
@@ -109,7 +109,7 @@ public class Notification
     public void MarkAsSent(DateTime utcNow)
     {
         if (Status != NotificationStatus.Processing)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} cannot be marked as sent from status {Status}.");
 
         Status = NotificationStatus.Sent;
@@ -123,7 +123,7 @@ public class Notification
         ThrowIfMissing(error, "Error");
 
         if (Status != NotificationStatus.Processing)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} cannot be marked as failed from status {Status}.");
 
         Status = NotificationStatus.Failed;
@@ -138,10 +138,10 @@ public class Notification
             throw new DomainException("Next attempt cannot be earlier than the current time.");
 
         if (Status != NotificationStatus.Processing)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} cannot schedule a retry from status {Status}.");
         if (AttemptCount >= maxAttempts)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} has no attempts left ({AttemptCount}/{maxAttempts}); use MarkAsFailed.");
 
         Status = NotificationStatus.Pending;
@@ -158,7 +158,7 @@ public class Notification
     public void RecoverFromTimeout(DateTime utcNow, TimeSpan timeout, int maxAttempts)
     {
         if (!IsProcessingExpired(utcNow, timeout))
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 $"Notification {Id} has not exceeded the processing timeout (status {Status}, last attempt at {LastAttemptAt:O}).");
 
         LastError = ProcessingTimeoutError;

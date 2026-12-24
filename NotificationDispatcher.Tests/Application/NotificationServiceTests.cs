@@ -138,6 +138,6 @@ public class NotificationServiceTests
             new CreateNotificationRequest("to@example.com", "Hi", "Body"));
         await service.CancelNotificationAsync(id);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CancelNotificationAsync(id));
+        await Assert.ThrowsAsync<ConflictException>(() => service.CancelNotificationAsync(id));
     }
 }

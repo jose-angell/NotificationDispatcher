@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -61,7 +62,7 @@ public class NotificationCancelTests
         var updatedAt = n.UpdatedAt;
 
         Assert.Equal(status, n.Status);
-        Assert.Throws<InvalidOperationException>(() => n.Cancel(Now.AddMinutes(1)));
+        Assert.Throws<ConflictException>(() => n.Cancel(Now.AddMinutes(1)));
         Assert.Equal(status, n.Status);
         Assert.Equal(updatedAt, n.UpdatedAt);
     }

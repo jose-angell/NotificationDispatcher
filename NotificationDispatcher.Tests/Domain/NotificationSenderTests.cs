@@ -77,7 +77,7 @@ public class NotificationSenderTests
             n.MarkAsFailed("boom", Now);
 
         Assert.Equal(status, n.Status);
-        Assert.Throws<InvalidOperationException>(() => n.AssignSender("new@example.com", Now));
+        Assert.Throws<ConflictException>(() => n.AssignSender("new@example.com", Now));
         Assert.Equal("old@example.com", n.Sender);
     }
 

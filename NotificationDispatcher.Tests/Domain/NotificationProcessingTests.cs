@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -75,11 +76,11 @@ public class NotificationProcessingTests
 
     [Fact]
     public void StartProcessing_WhenAlreadyProcessing_Throws() =>
-        Assert.Throws<InvalidOperationException>(() => NewProcessing().StartProcessing(Now, MaxAttempts));
+        Assert.Throws<ConflictException>(() => NewProcessing().StartProcessing(Now, MaxAttempts));
 
     [Fact]
     public void StartProcessing_WhenAttemptsExhausted_Throws() =>
-        Assert.Throws<InvalidOperationException>(() => NewNotification().StartProcessing(Now, maxAttempts: 0));
+        Assert.Throws<ConflictException>(() => NewNotification().StartProcessing(Now, maxAttempts: 0));
 
     // Sender
 
@@ -95,7 +96,7 @@ public class NotificationProcessingTests
     {
         var n = NewWithoutSender();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => n.StartProcessing(Now, MaxAttempts));
+        var ex = Assert.Throws<ConflictException>(() => n.StartProcessing(Now, MaxAttempts));
 
         Assert.Contains("sender", ex.Message);
         Assert.Equal(NotificationStatus.Pending, n.Status);
@@ -123,7 +124,7 @@ public class NotificationProcessingTests
 
     [Fact]
     public void MarkAsSent_WhenPending_Throws() =>
-        Assert.Throws<InvalidOperationException>(() => NewNotification().MarkAsSent(Now));
+        Assert.Throws<ConflictException>(() => NewNotification().MarkAsSent(Now));
 
     [Fact]
     public void MarkAsSent_WhenAlreadySent_Throws()
@@ -131,6 +132,6 @@ public class NotificationProcessingTests
         var n = NewProcessing();
         n.MarkAsSent(Now);
 
-        Assert.Throws<InvalidOperationException>(() => n.MarkAsSent(Now));
+        Assert.Throws<ConflictException>(() => n.MarkAsSent(Now));
     }
 }

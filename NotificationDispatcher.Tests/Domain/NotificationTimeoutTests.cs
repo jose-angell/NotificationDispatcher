@@ -1,4 +1,5 @@
 using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Tests.Domain;
 
@@ -104,12 +105,12 @@ public class NotificationTimeoutTests
 
     [Fact]
     public void RecoverFromTimeout_WhenNotExpired_Throws() =>
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<ConflictException>(() =>
             NewProcessing().RecoverFromTimeout(Now.AddMinutes(9), Timeout, MaxAttempts));
 
     [Fact]
     public void RecoverFromTimeout_WhenPending_Throws() =>
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<ConflictException>(() =>
             NewNotification().RecoverFromTimeout(Now.AddHours(1), Timeout, MaxAttempts));
 
     [Fact]
@@ -118,7 +119,7 @@ public class NotificationTimeoutTests
         var n = NewProcessing();
         n.MarkAsSent(Now);
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<ConflictException>(() =>
             n.RecoverFromTimeout(Now.AddHours(1), Timeout, MaxAttempts));
     }
 }
