@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NotificationDispatcher.Application;
+using NotificationDispatcher.Email;
 using NotificationDispatcher.ErrorHandling;
 using NotificationDispatcher.Options;
 using NotificationDispatcher.Persistence;
@@ -14,6 +15,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("NotificationDispatcher")));
 
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
 builder.Services.AddErrorHandling();
 
 var app = builder.Build();

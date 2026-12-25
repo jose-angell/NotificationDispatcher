@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 NotificationDispatcher is an early-stage ASP.NET Core minimal API (.NET 10, nullable + implicit usings enabled) backed by PostgreSQL through EF Core.
 
-Done: the `Notification` domain entity, its persistence, the create / get / cancel use cases, custom exceptions and global error handling. Not done yet: HTTP endpoints for those use cases and the sending worker. `Program.cs` still exposes only the template `/weatherforecast` endpoint.
+Done: the `Notification` domain entity, its persistence, the create / get / cancel use cases, custom exceptions, global error handling and a fake email sender (registered in every environment; nothing calls it yet). Not done yet: HTTP endpoints for those use cases, the send use case, the sending worker and a real email sender. `Program.cs` still exposes only the template `/weatherforecast` endpoint.
 
 The solution `NotificationDispatcher.slnx` (XML format) holds two projects:
 
@@ -15,9 +15,10 @@ The solution `NotificationDispatcher.slnx` (XML format) holds two projects:
   - `Domain/Exceptions/` — `DomainException`, `NotFoundException` and `ConflictException`.
   - `ErrorHandling/` — `GlobalExceptionHandler` and the `AddErrorHandling` / `UseErrorHandling` extensions. `UseErrorHandling` goes first in the pipeline.
   - `Application/` — `NotificationService` (the use cases) and its request/response records.
+  - `Email/` — the `IEmailSender` contract, its request/result types and `FakeEmailSender`, which sends nothing. The recipient picks the scenario: `temporary-error@simulated.test`, `invalid-recipient@simulated.test`, `timeout@simulated.test` (hangs until the token is cancelled) and `fail-then-succeed@simulated.test` (fails the first call for each notification id, remembered in memory); any other address succeeds.
   - `Persistence/` — `AppDbContext`, Fluent API configurations and migrations.
   - `Options/` — `NotificationProcessingOptions` (section `NotificationProcessing` in `appsettings.json`).
-- `NotificationDispatcher.Tests/` — xUnit tests for the domain, the application service (with EF Core InMemory) and the exception handler (with `TestServer`).
+- `NotificationDispatcher.Tests/` — xUnit tests for the domain, the application service (with EF Core InMemory), the exception handler (with `TestServer`) and the fake email sender.
 
 ## Conventions
 

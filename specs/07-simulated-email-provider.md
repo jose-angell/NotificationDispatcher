@@ -1,6 +1,6 @@
 # SPEC 07 — Proveedor de correo simulado
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 02, SPEC 04, SPEC 06
 > **Date:** 2026-12-25
 > **Objective:** Añadir un proveedor de correo simulado que, según el destinatario, reproduzca las respuestas de un servicio externo sin realizar envíos reales.
@@ -92,23 +92,23 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] Un destinatario normal devuelve `IsSuccess = true`, `ProviderMessageId` con prefijo `simulated-`, y `ErrorType` y `ErrorMessage` en `null`.
-- [ ] Dos envíos con éxito devuelven `ProviderMessageId` distintos.
-- [ ] `temporary-error@simulated.test` devuelve `TemporaryFailure` en dos llamadas seguidas.
-- [ ] `invalid-recipient@simulated.test` devuelve `InvalidRecipient`.
-- [ ] Todo fallo devuelve `IsSuccess = false`, `ErrorMessage` con texto y `ProviderMessageId` en `null`.
-- [ ] `timeout@simulated.test` no completa la tarea mientras el token no se cancela, y lanza `OperationCanceledException` al cancelarlo.
-- [ ] `fail-then-succeed@simulated.test` devuelve `TemporaryFailure` en la primera llamada con un `NotificationId` y éxito en la segunda.
-- [ ] Con otro `NotificationId`, la primera llamada vuelve a fallar.
-- [ ] `TIMEOUT@Simulated.Test` activa el escenario de timeout.
-- [ ] `timeout@example.com` y `otro@simulated.test` se envían con éxito.
-- [ ] Un token ya cancelado lanza `OperationCanceledException` también con un destinatario normal.
-- [ ] Las cuatro direcciones reservadas se aceptan como `recipient` en el constructor de `Notification`.
-- [ ] `Program.cs` registra `FakeEmailSender` como `IEmailSender` sin condicionarlo al entorno.
-- [ ] `CLAUDE.md` describe la carpeta `Email/` y las direcciones reservadas.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos ni red.
-- [ ] La API arranca con `dotnet run --project NotificationDispatcher`.
+- [x] Un destinatario normal devuelve `IsSuccess = true`, `ProviderMessageId` con prefijo `simulated-`, y `ErrorType` y `ErrorMessage` en `null`.
+- [x] Dos envíos con éxito devuelven `ProviderMessageId` distintos.
+- [x] `temporary-error@simulated.test` devuelve `TemporaryFailure` en dos llamadas seguidas.
+- [x] `invalid-recipient@simulated.test` devuelve `InvalidRecipient`.
+- [x] Todo fallo devuelve `IsSuccess = false`, `ErrorMessage` con texto y `ProviderMessageId` en `null`.
+- [x] `timeout@simulated.test` no completa la tarea mientras el token no se cancela, y lanza `OperationCanceledException` al cancelarlo.
+- [x] `fail-then-succeed@simulated.test` devuelve `TemporaryFailure` en la primera llamada con un `NotificationId` y éxito en la segunda.
+- [x] Con otro `NotificationId`, la primera llamada vuelve a fallar.
+- [x] `TIMEOUT@Simulated.Test` activa el escenario de timeout.
+- [x] `timeout@example.com` y `otro@simulated.test` se envían con éxito.
+- [x] Un token ya cancelado lanza `OperationCanceledException` también con un destinatario normal.
+- [x] Las cuatro direcciones reservadas se aceptan como `recipient` en el constructor de `Notification`.
+- [x] `Program.cs` registra `FakeEmailSender` como `IEmailSender` sin condicionarlo al entorno.
+- [x] `CLAUDE.md` describe la carpeta `Email/` y las direcciones reservadas.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos ni red.
+- [x] La API arranca con `dotnet run --project NotificationDispatcher`.
 
 ## Decisiones
 
