@@ -97,6 +97,23 @@ public class FakeEmailSenderTests
         Assert.False(result.IsSuccess);
     }
 
+    [Theory]
+    [InlineData(FakeEmailSender.TimeoutRecipient)]
+    [InlineData("TIMEOUT@Simulated.Test")]
+    public async Task SendAsync_ToTimeoutRecipient_RespondsOnlyWhenCancelled(string recipient)
+    {
+        var sender = new FakeEmailSender();
+        using var cancellation = new CancellationTokenSource();
+
+        var sending = sender.SendAsync(RequestTo(recipient), cancellation.Token);
+        Assert.False(sending.IsCompleted);
+        cancellation.Cancel();
+
+        // WaitAsync evita que el test se quede colgado si el token se ignora.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => sending.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
     [Fact]
     public async Task SendAsync_ReservedRecipient_IgnoresCase()
     {
@@ -110,6 +127,7 @@ public class FakeEmailSenderTests
 
     [Theory]
     [InlineData("temporary-error@example.com")]
+    [InlineData("timeout@example.com")]
     [InlineData("other@simulated.test")]
     public async Task SendAsync_ToSimilarRecipient_Succeeds(string recipient)
     {
@@ -124,6 +142,7 @@ public class FakeEmailSenderTests
     [InlineData(FakeEmailSender.TemporaryErrorRecipient)]
     [InlineData(FakeEmailSender.InvalidRecipientRecipient)]
     [InlineData(FakeEmailSender.FailThenSucceedRecipient)]
+    [InlineData(FakeEmailSender.TimeoutRecipient)]
     public void ReservedRecipients_AreAcceptedByNotification(string recipient)
     {
         var notification = new Notification("from@example.com", recipient, "Hi", "Body", DateTime.UtcNow);

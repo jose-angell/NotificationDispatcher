@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 
 namespace NotificationDispatcher.Email;
 
@@ -9,6 +10,7 @@ public class FakeEmailSender : IEmailSender
     public const string TemporaryErrorRecipient = "temporary-error@simulated.test";
     public const string InvalidRecipientRecipient = "invalid-recipient@simulated.test";
     public const string FailThenSucceedRecipient = "fail-then-succeed@simulated.test";
+    public const string TimeoutRecipient = "timeout@simulated.test";
 
     private const string TemporaryErrorMessage = "The email provider is temporarily unavailable.";
     private const string InvalidRecipientMessage = "The email provider rejected the recipient.";
@@ -21,7 +23,17 @@ public class FakeEmailSender : IEmailSender
         if (cancellationToken.IsCancellationRequested)
             return Task.FromCanceled<EmailSendResult>(cancellationToken);
 
+        if (IsRecipient(request, TimeoutRecipient))
+            return NeverRespondAsync(cancellationToken);
+
         return Task.FromResult(Respond(request));
+    }
+
+    // Simula un servicio colgado: solo termina cuando quien llama cancela el token.
+    private static async Task<EmailSendResult> NeverRespondAsync(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        throw new UnreachableException();
     }
 
     private EmailSendResult Respond(EmailSendRequest request)
