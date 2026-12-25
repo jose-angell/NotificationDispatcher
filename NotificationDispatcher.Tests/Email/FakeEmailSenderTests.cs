@@ -1,3 +1,4 @@
+using NotificationDispatcher.Domain;
 using NotificationDispatcher.Email;
 
 namespace NotificationDispatcher.Tests.Email;
@@ -30,6 +31,112 @@ public class FakeEmailSenderTests
         var second = await sender.SendAsync(request, CancellationToken.None);
 
         Assert.NotEqual(first.ProviderMessageId, second.ProviderMessageId);
+    }
+
+    [Fact]
+    public async Task SendAsync_ToTemporaryErrorRecipient_AlwaysFails()
+    {
+        var sender = new FakeEmailSender();
+        var request = RequestTo(FakeEmailSender.TemporaryErrorRecipient);
+
+        var first = await sender.SendAsync(request, CancellationToken.None);
+        var second = await sender.SendAsync(request, CancellationToken.None);
+
+        AssertFailure(first, EmailErrorType.TemporaryFailure, "The email provider is temporarily unavailable.");
+        AssertFailure(second, EmailErrorType.TemporaryFailure, "The email provider is temporarily unavailable.");
+    }
+
+    [Fact]
+    public async Task SendAsync_ToInvalidRecipient_Fails()
+    {
+        var sender = new FakeEmailSender();
+
+        var result = await sender.SendAsync(
+            RequestTo(FakeEmailSender.InvalidRecipientRecipient), CancellationToken.None);
+
+        AssertFailure(result, EmailErrorType.InvalidRecipient, "The email provider rejected the recipient.");
+    }
+
+    [Fact]
+    public async Task SendAsync_ToFailThenSucceed_FailsOnlyTheFirstTime()
+    {
+        var sender = new FakeEmailSender();
+        var request = RequestTo(FakeEmailSender.FailThenSucceedRecipient);
+
+        var first = await sender.SendAsync(request, CancellationToken.None);
+        var second = await sender.SendAsync(request, CancellationToken.None);
+        var third = await sender.SendAsync(request, CancellationToken.None);
+
+        AssertFailure(first, EmailErrorType.TemporaryFailure, "The email provider is temporarily unavailable.");
+        Assert.True(second.IsSuccess);
+        Assert.True(third.IsSuccess);
+    }
+
+    [Fact]
+    public async Task SendAsync_ToFailThenSucceed_TracksEachNotification()
+    {
+        var sender = new FakeEmailSender();
+        await sender.SendAsync(RequestTo(FakeEmailSender.FailThenSucceedRecipient), CancellationToken.None);
+
+        var other = await sender.SendAsync(
+            RequestTo(FakeEmailSender.FailThenSucceedRecipient), CancellationToken.None);
+
+        Assert.False(other.IsSuccess);
+    }
+
+    [Fact]
+    public async Task SendAsync_WithCancelledToken_DoesNotCountAsFirstAttempt()
+    {
+        var sender = new FakeEmailSender();
+        var request = RequestTo(FakeEmailSender.FailThenSucceedRecipient);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => sender.SendAsync(request, new CancellationToken(canceled: true)));
+
+        var result = await sender.SendAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task SendAsync_ReservedRecipient_IgnoresCase()
+    {
+        var sender = new FakeEmailSender();
+
+        var result = await sender.SendAsync(
+            RequestTo("Invalid-Recipient@Simulated.Test"), CancellationToken.None);
+
+        Assert.Equal(EmailErrorType.InvalidRecipient, result.ErrorType);
+    }
+
+    [Theory]
+    [InlineData("temporary-error@example.com")]
+    [InlineData("other@simulated.test")]
+    public async Task SendAsync_ToSimilarRecipient_Succeeds(string recipient)
+    {
+        var sender = new FakeEmailSender();
+
+        var result = await sender.SendAsync(RequestTo(recipient), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(FakeEmailSender.TemporaryErrorRecipient)]
+    [InlineData(FakeEmailSender.InvalidRecipientRecipient)]
+    [InlineData(FakeEmailSender.FailThenSucceedRecipient)]
+    public void ReservedRecipients_AreAcceptedByNotification(string recipient)
+    {
+        var notification = new Notification("from@example.com", recipient, "Hi", "Body", DateTime.UtcNow);
+
+        Assert.Equal(recipient, notification.Recipient);
+    }
+
+    private static void AssertFailure(EmailSendResult result, EmailErrorType errorType, string message)
+    {
+        Assert.False(result.IsSuccess);
+        Assert.Equal(errorType, result.ErrorType);
+        Assert.Equal(message, result.ErrorMessage);
+        Assert.Null(result.ProviderMessageId);
     }
 
     [Fact]
