@@ -1,6 +1,6 @@
 # SPEC 08 — Worker de notificaciones
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 03, SPEC 04, SPEC 06, SPEC 07
 > **Date:** 2026-12-26
 > **Objective:** Añadir un `NotificationWorker` que ejecute periódicamente el procesamiento de notificaciones pendientes, con independencia de las peticiones HTTP y sin detenerse ante una caída de PostgreSQL.
@@ -116,33 +116,33 @@ Convenciones:
 
 Tests automáticos:
 
-- [ ] El worker llama al processor al arrancar, sin avanzar el reloj.
-- [ ] Si el processor devuelve `false`, no hay otra llamada a los 29 s y sí a los 30 s.
-- [ ] Si devuelve `true` y después `false`, las dos llamadas ocurren sin avanzar el reloj.
-- [ ] Con `PollingIntervalSeconds = 5`, la segunda llamada ocurre a los 5 s.
-- [ ] Si el processor lanza una excepción, el worker escribe una sola entrada `Error` con ella y vuelve a llamar a los 30 s.
-- [ ] Tras dos fallos seguidos, un tercer ciclo correcto se ejecuta con normalidad.
-- [ ] Una `OperationCanceledException` sin apagado en curso se registra como `Error` y se reintenta.
-- [ ] Cada ciclo usa una instancia distinta del processor, y su scope está liberado durante la espera.
-- [ ] Detener el worker durante la espera o durante un ciclo lo termina sin entradas `Error`.
-- [ ] El processor provisional devuelve `false` y escribe un `Information` cuando hay una pendiente procesable, sin modificarla.
-- [ ] No escribe ese log si no hay notificaciones, si `NextAttemptAt` es futuro, si no quedan intentos o si el estado no es `Pending`.
-- [ ] Con `PollingIntervalSeconds` igual a `0`, `-1` o `3601`, el arranque falla con `OptionsValidationException`. Con `1` y `3600`, arranca.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos y sin esperas reales de 30 s.
+- [x] El worker llama al processor al arrancar, sin avanzar el reloj.
+- [x] Si el processor devuelve `false`, no hay otra llamada a los 29 s y sí a los 30 s.
+- [x] Si devuelve `true` y después `false`, las dos llamadas ocurren sin avanzar el reloj.
+- [x] Con `PollingIntervalSeconds = 5`, la segunda llamada ocurre a los 5 s.
+- [x] Si el processor lanza una excepción, el worker escribe una sola entrada `Error` con ella y vuelve a llamar a los 30 s.
+- [x] Tras dos fallos seguidos, un tercer ciclo correcto se ejecuta con normalidad.
+- [x] Una `OperationCanceledException` sin apagado en curso se registra como `Error` y se reintenta.
+- [x] Cada ciclo usa una instancia distinta del processor, y su scope está liberado durante la espera.
+- [x] Detener el worker durante la espera o durante un ciclo lo termina sin entradas `Error`.
+- [x] El processor provisional devuelve `false` y escribe un `Information` cuando hay una pendiente procesable, sin modificarla.
+- [x] No escribe ese log si no hay notificaciones, si `NextAttemptAt` es futuro, si no quedan intentos o si el estado no es `Pending`.
+- [x] Con `PollingIntervalSeconds` igual a `0`, `-1` o `3601`, el arranque falla con `OptionsValidationException`. Con `1` y `3600`, arranca.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos y sin esperas reales de 30 s.
 
 Comprobación manual, con PostgreSQL en Docker y las migraciones aplicadas:
 
-- [ ] La API arranca con PostgreSQL detenido (`docker compose stop postgres`), escribe un `Error` del worker en cada ciclo y sigue respondiendo en `/weatherforecast`.
-- [ ] Tras `docker compose start postgres`, el siguiente ciclo termina sin errores y sin reiniciar la API.
-- [ ] Con una fila `Pending` en la tabla `notifications`, el log avisa de que hay pendientes y la fila no cambia.
-- [ ] Ctrl+C detiene la API sin entradas `Error` del worker.
+- [x] La API arranca con PostgreSQL detenido (`docker compose stop postgres`), escribe un `Error` del worker en cada ciclo y sigue respondiendo en `/weatherforecast`.
+- [x] Tras `docker compose start postgres`, el siguiente ciclo termina sin errores y sin reiniciar la API.
+- [x] Con una fila `Pending` en la tabla `notifications`, el log avisa de que hay pendientes y la fila no cambia.
+- [x] Ctrl+C detiene la API sin entradas `Error` del worker.
 
 Revisión:
 
-- [ ] `NotificationWorker.cs` no hace referencia a EF Core, Npgsql ni `AppDbContext`.
-- [ ] `appsettings.json` contiene `NotificationProcessing:PollingIntervalSeconds = 30`.
-- [ ] `CLAUDE.md` describe la carpeta `Processing/` e indica que el processor es provisional.
+- [x] `NotificationWorker.cs` no hace referencia a EF Core, Npgsql ni `AppDbContext`.
+- [x] `appsettings.json` contiene `NotificationProcessing:PollingIntervalSeconds = 30`.
+- [x] `CLAUDE.md` describe la carpeta `Processing/` e indica que el processor es provisional.
 
 ## Decisiones
 
