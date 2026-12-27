@@ -1,0 +1,181 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using NotificationDispatcher.Options;
+using NotificationDispatcher.Processing;
+
+namespace NotificationDispatcher.Tests.Processing;
+
+public sealed class NotificationWorkerTests : IAsyncDisposable
+{
+    // Límite de seguridad para que un fallo no deje el test colgado.
+    private static readonly TimeSpan SafetyTimeout = TimeSpan.FromSeconds(5);
+
+    private readonly SignalingTimeProvider _time = new();
+    private readonly ProcessorScript _script = new();
+    private readonly CapturingLogger<NotificationWorker> _logger = new();
+
+    private ServiceProvider? _services;
+    private NotificationWorker? _worker;
+
+    private async Task<NotificationWorker> StartWorkerAsync(int pollingIntervalSeconds = 30)
+    {
+        _services = new ServiceCollection()
+            .AddSingleton(_script)
+            .AddScoped<INotificationProcessor, StubProcessor>()
+            .BuildServiceProvider();
+
+        _worker = new NotificationWorker(
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            Microsoft.Extensions.Options.Options.Create(
+                new NotificationProcessingOptions { PollingIntervalSeconds = pollingIntervalSeconds }),
+            _time,
+            _logger);
+
+        await _worker.StartAsync(CancellationToken.None);
+        return _worker;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_worker is not null)
+        {
+            await _worker.StopAsync(CancellationToken.None);
+            _worker.Dispose();
+        }
+
+        if (_services is not null)
+            await _services.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Worker_CallsProcessorOnStart()
+    {
+        await StartWorkerAsync();
+
+        await _script.WaitForCallAsync();
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(5)]
+    public async Task Worker_WithoutWork_WaitsThePollingInterval(int seconds)
+    {
+        await StartWorkerAsync(seconds);
+        await _script.WaitForCallAsync();
+        await _time.WaitForTimerAsync();
+
+        _time.Advance(TimeSpan.FromSeconds(seconds - 1));
+        Assert.Single(_script.Processors);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await _script.WaitForCallAsync();
+        Assert.Equal(2, _script.Processors.Count);
+    }
+
+    [Fact]
+    public async Task Worker_WithWork_RepeatsImmediately()
+    {
+        _script.Enqueue(_ => Task.FromResult(true));
+
+        await StartWorkerAsync();
+
+        await _script.WaitForCallAsync();
+        await _script.WaitForCallAsync();
+    }
+
+    [Fact]
+    public async Task Worker_UsesANewScopePerCycle_AndDisposesItBeforeWaiting()
+    {
+        await StartWorkerAsync();
+        await _script.WaitForCallAsync();
+        await _time.WaitForTimerAsync();
+        Assert.True(Assert.Single(_script.Processors).IsDisposed);
+
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await _script.WaitForCallAsync();
+
+        Assert.Equal(2, _script.Processors.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task StopAsync_WhileWaiting_EndsWithoutErrors()
+    {
+        var worker = await StartWorkerAsync();
+        await _time.WaitForTimerAsync();
+
+        await worker.StopAsync(CancellationToken.None).WaitAsync(SafetyTimeout);
+
+        Assert.True(worker.ExecuteTask!.IsCompleted);
+        Assert.DoesNotContain(_logger.Entries, e => e.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task StopAsync_DuringACycle_CancelsItWithoutErrors()
+    {
+        _script.Enqueue(async token =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return false;
+        });
+        var worker = await StartWorkerAsync();
+        await _script.WaitForCallAsync();
+
+        await worker.StopAsync(CancellationToken.None).WaitAsync(SafetyTimeout);
+
+        Assert.True(worker.ExecuteTask!.IsCompleted);
+        Assert.DoesNotContain(_logger.Entries, e => e.Level >= LogLevel.Error);
+    }
+
+    // Avisa cuando el worker empieza a esperar: avanzar el reloj antes haría fallar el test.
+    private sealed class SignalingTimeProvider : FakeTimeProvider
+    {
+        private readonly SemaphoreSlim _timers = new(0);
+
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            _timers.Release();
+            return timer;
+        }
+
+        public async Task WaitForTimerAsync() =>
+            Assert.True(await _timers.WaitAsync(SafetyTimeout), "The worker did not start waiting.");
+    }
+
+    // Comportamiento de cada llamada; sin nada en cola responde que no hay trabajo.
+    private sealed class ProcessorScript
+    {
+        private readonly ConcurrentQueue<Func<CancellationToken, Task<bool>>> _behaviors = new();
+        private readonly SemaphoreSlim _calls = new(0);
+
+        public ConcurrentQueue<StubProcessor> Processors { get; } = new();
+
+        public void Enqueue(Func<CancellationToken, Task<bool>> behavior) => _behaviors.Enqueue(behavior);
+
+        public Task<bool> RunAsync(StubProcessor processor, CancellationToken cancellationToken)
+        {
+            Processors.Enqueue(processor);
+            _calls.Release();
+
+            return _behaviors.TryDequeue(out var behavior)
+                ? behavior(cancellationToken)
+                : Task.FromResult(false);
+        }
+
+        public async Task WaitForCallAsync() =>
+            Assert.True(await _calls.WaitAsync(SafetyTimeout), "The processor was not called.");
+    }
+
+    private sealed class StubProcessor(ProcessorScript script) : INotificationProcessor, IDisposable
+    {
+        public bool IsDisposed { get; private set; }
+
+        public Task<bool> ProcessPendingAsync(CancellationToken cancellationToken) =>
+            script.RunAsync(this, cancellationToken);
+
+        public void Dispose() => IsDisposed = true;
+    }
+}
