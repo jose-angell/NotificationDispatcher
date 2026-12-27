@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 NotificationDispatcher is an early-stage ASP.NET Core minimal API (.NET 10, nullable + implicit usings enabled) backed by PostgreSQL through EF Core.
 
-Done: the `Notification` domain entity, its persistence, the create / get / cancel use cases, custom exceptions, global error handling and a fake email sender (registered in every environment; nothing calls it yet). Not done yet: HTTP endpoints for those use cases, the send use case, the sending worker and a real email sender. `Program.cs` still exposes only the template `/weatherforecast` endpoint.
+Done: the `Notification` domain entity, its persistence, the create / get / cancel use cases, custom exceptions, global error handling, a fake email sender (registered in every environment; nothing calls it yet) and the background worker with a provisional processor. Not done yet: HTTP endpoints for those use cases, the real notification processing (sending and status changes) and a real email sender. `Program.cs` still exposes only the template `/weatherforecast` endpoint.
 
 The solution `NotificationDispatcher.slnx` (XML format) holds two projects:
 
@@ -16,9 +16,10 @@ The solution `NotificationDispatcher.slnx` (XML format) holds two projects:
   - `ErrorHandling/` — `GlobalExceptionHandler` and the `AddErrorHandling` / `UseErrorHandling` extensions. `UseErrorHandling` goes first in the pipeline.
   - `Application/` — `NotificationService` (the use cases) and its request/response records.
   - `Email/` — the `IEmailSender` contract, its request/result types and `FakeEmailSender`, which sends nothing. The recipient picks the scenario: `temporary-error@simulated.test`, `invalid-recipient@simulated.test`, `timeout@simulated.test` (hangs until the token is cancelled) and `fail-then-succeed@simulated.test` (fails the first call for each notification id, remembered in memory); any other address succeeds.
+  - `Processing/` — `NotificationWorker` (a `BackgroundService` that decides when each cycle runs), the `INotificationProcessor` contract and the `AddNotificationProcessing` extension, which also registers the options. `ProcessPendingAsync` returns `true` only if it processed something: the worker then repeats at once; otherwise, or after any exception, it waits `PollingIntervalSeconds`. `NotificationProcessor` is provisional: it only logs that there are pending notifications, changes nothing and returns `false`.
   - `Persistence/` — `AppDbContext`, Fluent API configurations and migrations.
-  - `Options/` — `NotificationProcessingOptions` (section `NotificationProcessing` in `appsettings.json`).
-- `NotificationDispatcher.Tests/` — xUnit tests for the domain, the application service (with EF Core InMemory), the exception handler (with `TestServer`) and the fake email sender.
+  - `Options/` — `NotificationProcessingOptions` (section `NotificationProcessing` in `appsettings.json`). `PollingIntervalSeconds` (default 30) must be between 1 and 3600 or the app does not start.
+- `NotificationDispatcher.Tests/` — xUnit tests for the domain, the application service (with EF Core InMemory), the exception handler (with `TestServer`), the fake email sender and the worker, processor and their registration (with `FakeTimeProvider`).
 
 ## Conventions
 
