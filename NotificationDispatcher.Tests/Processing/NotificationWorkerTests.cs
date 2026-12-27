@@ -128,6 +128,62 @@ public sealed class NotificationWorkerTests : IAsyncDisposable
         Assert.DoesNotContain(_logger.Entries, e => e.Level >= LogLevel.Error);
     }
 
+    [Fact]
+    public async Task Worker_WhenProcessorThrows_LogsOneErrorAndRetriesAfterTheInterval()
+    {
+        var failure = new InvalidOperationException("boom");
+        _script.Enqueue(_ => throw failure);
+
+        await StartWorkerAsync();
+        await _script.WaitForCallAsync();
+        await _time.WaitForTimerAsync();
+
+        var entry = Assert.Single(_logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(failure, entry.Exception);
+
+        _time.Advance(TimeSpan.FromSeconds(29));
+        Assert.Single(_script.Processors);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await _script.WaitForCallAsync();
+    }
+
+    [Fact]
+    public async Task Worker_AfterTwoFailures_RunsTheNextCycleNormally()
+    {
+        _script.Enqueue(_ => throw new InvalidOperationException("first"));
+        _script.Enqueue(_ => Task.FromException<bool>(new InvalidOperationException("second")));
+
+        await StartWorkerAsync();
+        for (var cycle = 0; cycle < 2; cycle++)
+        {
+            await _script.WaitForCallAsync();
+            await _time.WaitForTimerAsync();
+            _time.Advance(TimeSpan.FromSeconds(30));
+        }
+
+        await _script.WaitForCallAsync();
+        await _time.WaitForTimerAsync();
+        Assert.Equal(2, _logger.Entries.Count);
+    }
+
+    [Fact]
+    public async Task Worker_WithCancellationNotCausedByShutdown_LogsItAndRetries()
+    {
+        _script.Enqueue(_ => throw new OperationCanceledException());
+
+        await StartWorkerAsync();
+        await _script.WaitForCallAsync();
+        await _time.WaitForTimerAsync();
+
+        var entry = Assert.Single(_logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.IsType<OperationCanceledException>(entry.Exception);
+
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await _script.WaitForCallAsync();
+    }
+
     // Avisa cuando el worker empieza a esperar: avanzar el reloj antes haría fallar el test.
     private sealed class SignalingTimeProvider : FakeTimeProvider
     {

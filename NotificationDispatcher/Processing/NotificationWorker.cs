@@ -27,9 +27,19 @@ public class NotificationWorker(
     // El scope se libera al salir, antes de la espera.
     private async Task<bool> RunCycleAsync(CancellationToken stoppingToken)
     {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var processor = scope.ServiceProvider.GetRequiredService<INotificationProcessor>();
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var processor = scope.ServiceProvider.GetRequiredService<INotificationProcessor>();
 
-        return await processor.ProcessPendingAsync(stoppingToken);
+            return await processor.ProcessPendingAsync(stoppingToken);
+        }
+        // Una excepción sin capturar detendría toda la API. Solo se deja pasar la cancelación por apagado.
+        catch (Exception exception)
+            when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "The notification processing cycle failed.");
+            return false;
+        }
     }
 }
