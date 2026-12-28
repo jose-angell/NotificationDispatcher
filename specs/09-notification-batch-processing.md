@@ -1,6 +1,6 @@
 # SPEC 09 — Procesamiento por lotes de notificaciones
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 03, SPEC 04, SPEC 05, SPEC 07, SPEC 08
 > **Date:** 2026-12-27
 > **Objective:** Sustituir el `NotificationProcessor` provisional por uno que envíe las notificaciones pendientes en lotes secuenciales y guarde el resultado de cada una antes de pasar a la siguiente.
@@ -190,56 +190,56 @@ Los mensajes van en inglés y con plantillas. Nunca incluyen `Recipient`, `Subje
 
 Tests automáticos del lote:
 
-- [ ] Con 3 pendientes y `BatchSize = 2`, se envían las 2 más antiguas y la tercera no cambia.
-- [ ] Cuando se llama al proveedor, la base ya contiene `Processing`, `AttemptCount = 1`, `LastAttemptAt` y el remitente configurado.
-- [ ] Cuando se llama al proveedor con la segunda notificación, el resultado de la primera ya está guardado.
-- [ ] No se envían las que tienen `NextAttemptAt` futuro, no tienen intentos o no están en `Pending`.
-- [ ] Sin notificaciones, devuelve `NoWork`, con todos los contadores a 0 y sin logs por encima de `Debug`.
-- [ ] Un lote con un éxito, un error temporal y un destinatario inválido devuelve `Completed` y contadores 3, 1, 1 y 1.
+- [x] Con 3 pendientes y `BatchSize = 2`, se envían las 2 más antiguas y la tercera no cambia.
+- [x] Cuando se llama al proveedor, la base ya contiene `Processing`, `AttemptCount = 1`, `LastAttemptAt` y el remitente configurado.
+- [x] Cuando se llama al proveedor con la segunda notificación, el resultado de la primera ya está guardado.
+- [x] No se envían las que tienen `NextAttemptAt` futuro, no tienen intentos o no están en `Pending`.
+- [x] Sin notificaciones, devuelve `NoWork`, con todos los contadores a 0 y sin logs por encima de `Debug`.
+- [x] Un lote con un éxito, un error temporal y un destinatario inválido devuelve `Completed` y contadores 3, 1, 1 y 1.
 
 Tests automáticos de la política de envío:
 
-- [ ] Un éxito deja `Sent`, `SentAt` con valor y `LastError` en `null`.
-- [ ] Un error temporal en el primer intento deja `Pending`, `LastError` con el mensaje y `NextAttemptAt` 5 minutos después.
-- [ ] Un error temporal en el segundo intento deja `Failed`, con `AttemptCount = 2`.
-- [ ] `invalid-recipient@simulated.test` deja `Failed` en el primer intento.
-- [ ] `fail-then-succeed@simulated.test` termina en `Sent` tras avanzar el reloj 5 minutos y ejecutar otro ciclo.
-- [ ] `timeout@simulated.test` se corta a los 30 s, programa un reintento y permite enviar la siguiente.
-- [ ] Una excepción del proveedor escribe un `Error`, programa un reintento y no aparece en `LastError`.
-- [ ] Un mensaje de error de 3000 caracteres se guarda recortado a 2000.
+- [x] Un éxito deja `Sent`, `SentAt` con valor y `LastError` en `null`.
+- [x] Un error temporal en el primer intento deja `Pending`, `LastError` con el mensaje y `NextAttemptAt` 5 minutos después.
+- [x] Un error temporal en el segundo intento deja `Failed`, con `AttemptCount = 2`.
+- [x] `invalid-recipient@simulated.test` deja `Failed` en el primer intento.
+- [x] `fail-then-succeed@simulated.test` termina en `Sent` tras avanzar el reloj 5 minutos y ejecutar otro ciclo.
+- [x] `timeout@simulated.test` se corta a los 30 s, programa un reintento y permite enviar la siguiente.
+- [x] Una excepción del proveedor escribe un `Error`, programa un reintento y no aparece en `LastError`.
+- [x] Un mensaje de error de 3000 caracteres se guarda recortado a 2000.
 
 Tests automáticos de persistencia y concurrencia:
 
-- [ ] Si falla la lectura del lote o el guardado del inicio, no se llama al proveedor y se devuelve `InfrastructureFailure`.
-- [ ] Si el guardado del resultado falla 3 veces y funciona a la cuarta, hay un solo envío, `AttemptCount = 1` y `Completed`.
-- [ ] Si falla 4 veces, hay un solo envío, 4 entradas `Error`, `InfrastructureFailure` y la siguiente notificación sigue en `Pending`.
-- [ ] Entre dos reintentos de persistencia pasan 5 s.
-- [ ] Un conflicto al guardar el inicio no envía esa notificación y sí la siguiente.
-- [ ] Un conflicto al guardar el resultado no se reintenta y el lote continúa.
-- [ ] Un conflicto al cancelar lanza `ConflictException`.
+- [x] Si falla la lectura del lote o el guardado del inicio, no se llama al proveedor y se devuelve `InfrastructureFailure`.
+- [x] Si el guardado del resultado falla 3 veces y funciona a la cuarta, hay un solo envío, `AttemptCount = 1` y `Completed`.
+- [x] Si falla 4 veces, hay un solo envío, 4 entradas `Error`, `InfrastructureFailure` y la siguiente notificación sigue en `Pending`.
+- [x] Entre dos reintentos de persistencia pasan 5 s.
+- [x] Un conflicto al guardar el inicio no envía esa notificación y sí la siguiente.
+- [x] Un conflicto al guardar el resultado no se reintenta y el lote continúa.
+- [x] Un conflicto al cancelar lanza `ConflictException`.
 
 Tests automáticos del apagado, el worker y la configuración:
 
-- [ ] Si se pide el apagado durante un envío, ese resultado se guarda y la siguiente sigue en `Pending` con `AttemptCount = 0`.
-- [ ] El worker repite de inmediato con `Completed` y espera 30 s con `NoWork` e `InfrastructureFailure`.
-- [ ] Cada opción fuera de rango impide el arranque con `OptionsValidationException`.
-- [ ] Un `Sender` en `null`, vacío o inválido impide el arranque.
-- [ ] `ShutdownTimeoutSeconds = 45` impide el arranque con los demás valores iniciales, y `46` arranca.
-- [ ] `HostOptions.ShutdownTimeout` es de 60 s con los valores iniciales.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos y sin esperas reales de 5 s o más.
+- [x] Si se pide el apagado durante un envío, ese resultado se guarda y la siguiente sigue en `Pending` con `AttemptCount = 0`.
+- [x] El worker repite de inmediato con `Completed` y espera 30 s con `NoWork` e `InfrastructureFailure`.
+- [x] Cada opción fuera de rango impide el arranque con `OptionsValidationException`.
+- [x] Un `Sender` en `null`, vacío o inválido impide el arranque.
+- [x] `ShutdownTimeoutSeconds = 45` impide el arranque con los demás valores iniciales, y `46` arranca.
+- [x] `HostOptions.ShutdownTimeout` es de 60 s con los valores iniciales.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos y sin esperas reales de 5 s o más.
 
 Comprobación manual, con PostgreSQL en Docker y las migraciones aplicadas:
 
-- [ ] La migración `AddNotificationConcurrencyToken` no añade columnas a `notifications`.
-- [ ] Una fila `Pending` insertada a mano termina en `sent_at` con valor y `status = 'Sent'`.
-- [ ] Dos `AppDbContext` que modifican la misma fila producen `DbUpdateConcurrencyException` en el segundo guardado.
-- [ ] Ctrl+C durante un envío a `timeout@simulated.test` espera a guardar el resultado antes de terminar.
+- [x] La migración `AddNotificationConcurrencyToken` no añade columnas a `notifications`.
+- [x] Una fila `Pending` insertada a mano termina en `sent_at` con valor y `status = 'Sent'`.
+- [x] Dos `AppDbContext` que modifican la misma fila producen `DbUpdateConcurrencyException` en el segundo guardado.
+- [x] Ctrl+C durante un envío a `timeout@simulated.test` espera a guardar el resultado antes de terminar.
 
 Revisión:
 
-- [ ] Ningún log del processor incluye `Recipient`, `Subject` ni `Message`.
-- [ ] `CLAUDE.md` describe el processor real y las opciones nuevas.
+- [x] Ningún log del processor incluye `Recipient`, `Subject` ni `Message`.
+- [x] `CLAUDE.md` describe el processor real y las opciones nuevas.
 
 ## Decisiones
 
