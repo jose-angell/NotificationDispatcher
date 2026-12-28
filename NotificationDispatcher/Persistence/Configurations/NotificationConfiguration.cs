@@ -59,6 +59,13 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
         builder.Property(n => n.UpdatedAt).HasColumnName("updated_at");
         builder.Property(n => n.SentAt).HasColumnName("sent_at");
 
+        // Concurrencia optimista con la columna de sistema xmin: PostgreSQL la cambia en cada
+        // actualización, así que no se crea ninguna columna nueva.
+        builder.Property<uint>("Version")
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .IsRowVersion();
+
         builder.HasIndex(n => new { n.Status, n.NextAttemptAt })
             .HasDatabaseName("ix_notifications_status_next_attempt_at");
     }
