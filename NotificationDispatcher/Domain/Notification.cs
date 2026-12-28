@@ -8,6 +8,8 @@ public class Notification
     public const string ProcessingTimeoutError = "Processing timeout";
     public const int RecipientMaxLength = 320;
     public const int SubjectMaxLength = 200;
+    public const int SenderMaxLength = 320;
+    public const int LastErrorMaxLength = 2000;
 
     public Guid Id { get; private set; }
     public string? Sender { get; private set; }
@@ -182,6 +184,6 @@ public class Notification
 
     private bool HasValidSender => Sender is not null && IsValidEmail(Sender);
 
-    private static bool IsValidEmail(string value) =>
+    public static bool IsValidEmail(string value) =>
         MailAddress.TryCreate(value, out var address) && address.Address == value;
 }

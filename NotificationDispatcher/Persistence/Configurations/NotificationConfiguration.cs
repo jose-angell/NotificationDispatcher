@@ -17,7 +17,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.Property(n => n.Sender)
             .HasColumnName("sender")
-            .HasMaxLength(320)
+            .HasMaxLength(Notification.SenderMaxLength)
             .IsRequired(false);
 
         builder.Property(n => n.Recipient)
@@ -50,7 +50,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.Property(n => n.LastError)
             .HasColumnName("last_error")
-            .HasMaxLength(2000);
+            .HasMaxLength(Notification.LastErrorMaxLength);
 
         builder.Property(n => n.CreatedAt)
             .HasColumnName("created_at")
