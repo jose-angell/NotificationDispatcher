@@ -31,7 +31,7 @@ public class NotificationProcessorTests
         await context.SaveChangesAsync();
     }
 
-    private async Task<bool> ProcessAsync()
+    private async Task<ProcessingResult> ProcessAsync()
     {
         await using var context = NewContext();
         var processor = new NotificationProcessor(
@@ -51,9 +51,9 @@ public class NotificationProcessorTests
         var notification = new Notification(null, "to@example.com", "Hi", "Body", Now.AddHours(-1));
         await SaveAsync(notification);
 
-        var processed = await ProcessAsync();
+        var result = await ProcessAsync();
 
-        Assert.False(processed);
+        Assert.Equal(ProcessingStatus.NoWork, result.Status);
         Assert.Equal(LogLevel.Information, Assert.Single(_logger.Entries).Level);
         await using var context = NewContext();
         var saved = await context.Notifications.SingleAsync();
@@ -79,7 +79,7 @@ public class NotificationProcessorTests
     [Fact]
     public async Task ProcessPendingAsync_WithoutNotifications_DoesNotLog()
     {
-        Assert.False(await ProcessAsync());
+        Assert.Equal(ProcessingStatus.NoWork, (await ProcessAsync()).Status);
 
         Assert.Empty(_logger.Entries);
     }
@@ -125,7 +125,7 @@ public class NotificationProcessorTests
         }
         await SaveAsync(notification);
 
-        Assert.False(await ProcessAsync());
+        Assert.Equal(ProcessingStatus.NoWork, (await ProcessAsync()).Status);
 
         Assert.Empty(_logger.Entries);
     }

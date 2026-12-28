@@ -13,7 +13,7 @@ public class NotificationProcessor(
     TimeProvider timeProvider,
     ILogger<NotificationProcessor> logger) : INotificationProcessor
 {
-    public async Task<bool> ProcessPendingAsync(CancellationToken cancellationToken)
+    public async Task<ProcessingResult> ProcessPendingAsync(CancellationToken cancellationToken)
     {
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var maxAttempts = options.Value.MaxAttempts;
@@ -28,7 +28,7 @@ public class NotificationProcessor(
         if (hasPending)
             logger.LogInformation("There are pending notifications, but processing is not implemented yet.");
 
-        // No procesa nada: devolver true haría que el worker repitiera sin pausa.
-        return false;
+        // No procesa nada: devolver Completed haría que el worker repitiera sin pausa.
+        return new ProcessingResult(0, 0, 0, 0, ProcessingStatus.NoWork);
     }
 }

@@ -2,6 +2,6 @@ namespace NotificationDispatcher.Processing;
 
 public interface INotificationProcessor
 {
-    // true: procesó al menos una notificación. false: no había trabajo.
-    Task<bool> ProcessPendingAsync(CancellationToken cancellationToken);
+    // Con Completed el worker repite de inmediato; con cualquier otro estado, espera.
+    Task<ProcessingResult> ProcessPendingAsync(CancellationToken cancellationToken);
 }
