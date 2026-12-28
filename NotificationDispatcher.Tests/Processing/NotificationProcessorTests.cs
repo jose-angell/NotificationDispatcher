@@ -50,10 +50,11 @@ public class NotificationProcessorTests
     private AppDbContext NewProcessorContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>(_options).AddInterceptors(_saves).Options);
 
-    private async Task<ProcessingResult> ProcessAsync(int batchSize = 50)
+    private async Task<ProcessingResult> ProcessAsync(
+        int batchSize = 50, CancellationToken cancellationToken = default)
     {
         await using var context = NewProcessorContext();
-        return await CreateProcessor(context, batchSize).ProcessPendingAsync(CancellationToken.None);
+        return await CreateProcessor(context, batchSize).ProcessPendingAsync(cancellationToken);
     }
 
     private NotificationProcessor CreateProcessor(AppDbContext context, int batchSize = 50) =>
@@ -436,6 +437,53 @@ public class NotificationProcessorTests
         Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning);
         Assert.DoesNotContain(_logger.Entries, e => e.Level >= LogLevel.Error);
         Assert.Equal(NotificationStatus.Sent, (await LoadAsync(second)).Status);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WithShutdownDuringASend_SavesItAndStartsNoMore()
+    {
+        var first = NewNotification(createdAt: Now.AddMinutes(-2));
+        var second = NewNotification(createdAt: Now.AddMinutes(-1));
+        await SaveAsync(first, second);
+        using var shutdown = new CancellationTokenSource();
+        _sender.Behavior = async (_, sendToken) =>
+        {
+            await shutdown.CancelAsync();
+            // El apagado no cancela el envío en curso.
+            Assert.False(sendToken.IsCancellationRequested);
+            return EmailSendResult.Success("id");
+        };
+
+        var result = await ProcessAsync(cancellationToken: shutdown.Token);
+
+        Assert.Equal(new ProcessingResult(1, 1, 0, 0, ProcessingStatus.Completed), result);
+        Assert.Single(_sender.Requests);
+        Assert.Equal(NotificationStatus.Sent, (await LoadAsync(first)).Status);
+        var notStarted = await LoadAsync(second);
+        Assert.Equal(NotificationStatus.Pending, notStarted.Status);
+        Assert.Equal(0, notStarted.AttemptCount);
+        Assert.Null(notStarted.Sender);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WithShutdownWhileRetryingASave_KeepsRetrying()
+    {
+        var notification = NewNotification();
+        await SaveAsync(notification);
+        var failures = 0;
+        _saves.Failure = n => n.Status == NotificationStatus.Sent && failures++ < 1
+            ? new InvalidOperationException("db down")
+            : null;
+        using var shutdown = new CancellationTokenSource();
+
+        var processing = ProcessAsync(cancellationToken: shutdown.Token);
+        await _time.WaitForRetryDelayAsync();
+        await shutdown.CancelAsync();
+        Assert.False(processing.IsCompleted);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await processing.WaitAsync(SafetyTimeout);
+
+        Assert.Equal(NotificationStatus.Sent, (await LoadAsync(notification)).Status);
     }
 
     // Lanza la excepción que indique el test al guardar una notificación.

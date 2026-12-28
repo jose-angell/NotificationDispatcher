@@ -48,6 +48,11 @@ public class NotificationProcessor(
 
         foreach (var notification in batch)
         {
+            // Con el apagado pedido no se empieza otra: las restantes siguen en Pending.
+            // La que ya está en curso se termina y se guarda.
+            if (cancellationToken.IsCancellationRequested)
+                break;
+
             // El intento queda guardado antes de llamar al proveedor. Si no se puede,
             // no se envía y no hay nada que perder: no se reintenta.
             StartAttempt(notification);
