@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NotificationDispatcher.Application;
 using NotificationDispatcher.Domain;
 using NotificationDispatcher.Domain.Exceptions;
@@ -14,6 +15,14 @@ public class NotificationServiceTests
         .Options;
 
     private AppDbContext NewContext() => new(_options);
+
+    private sealed class ConcurrencyConflictInterceptor : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default) =>
+            throw new DbUpdateConcurrencyException("The row was modified.");
+    }
 
     [Fact]
     public async Task CreateNotificationAsync_SavesPendingNotification()
@@ -117,6 +126,26 @@ public class NotificationServiceTests
         Assert.Null(saved.NextAttemptAt);
         Assert.NotNull(saved.UpdatedAt);
         Assert.InRange(saved.UpdatedAt.Value, before, after);
+    }
+
+    [Fact]
+    public async Task CancelNotificationAsync_WithConcurrentChange_ThrowsConflict()
+    {
+        await using var seedContext = NewContext();
+        var id = await new NotificationService(seedContext).CreateNotificationAsync(
+            new CreateNotificationRequest("to@example.com", "Hi", "Body"));
+
+        // InMemory no reproduce xmin: el conflicto se provoca al guardar.
+        var options = new DbContextOptionsBuilder<AppDbContext>(_options)
+            .AddInterceptors(new ConcurrencyConflictInterceptor())
+            .Options;
+        await using var context = new AppDbContext(options);
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            new NotificationService(context).CancelNotificationAsync(id));
+
+        await using var readContext = NewContext();
+        Assert.Equal(NotificationStatus.Pending, (await readContext.Notifications.SingleAsync()).Status);
     }
 
     [Fact]

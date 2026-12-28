@@ -17,7 +17,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.Property(n => n.Sender)
             .HasColumnName("sender")
-            .HasMaxLength(320)
+            .HasMaxLength(Notification.SenderMaxLength)
             .IsRequired(false);
 
         builder.Property(n => n.Recipient)
@@ -50,7 +50,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.Property(n => n.LastError)
             .HasColumnName("last_error")
-            .HasMaxLength(2000);
+            .HasMaxLength(Notification.LastErrorMaxLength);
 
         builder.Property(n => n.CreatedAt)
             .HasColumnName("created_at")
@@ -58,6 +58,13 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.Property(n => n.UpdatedAt).HasColumnName("updated_at");
         builder.Property(n => n.SentAt).HasColumnName("sent_at");
+
+        // Concurrencia optimista con la columna de sistema xmin: PostgreSQL la cambia en cada
+        // actualización, así que no se crea ninguna columna nueva.
+        builder.Property<uint>("Version")
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .IsRowVersion();
 
         builder.HasIndex(n => new { n.Status, n.NextAttemptAt })
             .HasDatabaseName("ix_notifications_status_next_attempt_at");

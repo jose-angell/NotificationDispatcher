@@ -75,15 +75,36 @@ public sealed class NotificationWorkerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Worker_WithWork_RepeatsImmediately()
+    public async Task Worker_WithCompletedBatch_RepeatsImmediately()
     {
-        _script.Enqueue(_ => Task.FromResult(true));
+        _script.Enqueue(_ => Task.FromResult(Result(ProcessingStatus.Completed)));
 
         await StartWorkerAsync();
 
         await _script.WaitForCallAsync();
         await _script.WaitForCallAsync();
     }
+
+    [Theory]
+    [InlineData(ProcessingStatus.NoWork)]
+    [InlineData(ProcessingStatus.InfrastructureFailure)]
+    public async Task Worker_WithoutACompletedBatch_WaitsWithoutLogging(ProcessingStatus status)
+    {
+        _script.Enqueue(_ => Task.FromResult(Result(status)));
+
+        await StartWorkerAsync();
+        await _script.WaitForCallAsync();
+        await _time.WaitForTimerAsync();
+
+        _time.Advance(TimeSpan.FromSeconds(29));
+        Assert.Single(_script.Processors);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await _script.WaitForCallAsync();
+
+        Assert.Empty(_logger.Entries);
+    }
+
+    private static ProcessingResult Result(ProcessingStatus status) => new(0, 0, 0, 0, status);
 
     [Fact]
     public async Task Worker_UsesANewScopePerCycle_AndDisposesItBeforeWaiting()
@@ -117,7 +138,7 @@ public sealed class NotificationWorkerTests : IAsyncDisposable
         _script.Enqueue(async token =>
         {
             await Task.Delay(Timeout.Infinite, token);
-            return false;
+            return Result(ProcessingStatus.NoWork);
         });
         var worker = await StartWorkerAsync();
         await _script.WaitForCallAsync();
@@ -152,7 +173,7 @@ public sealed class NotificationWorkerTests : IAsyncDisposable
     public async Task Worker_AfterTwoFailures_RunsTheNextCycleNormally()
     {
         _script.Enqueue(_ => throw new InvalidOperationException("first"));
-        _script.Enqueue(_ => Task.FromException<bool>(new InvalidOperationException("second")));
+        _script.Enqueue(_ => Task.FromException<ProcessingResult>(new InvalidOperationException("second")));
 
         await StartWorkerAsync();
         for (var cycle = 0; cycle < 2; cycle++)
@@ -204,21 +225,21 @@ public sealed class NotificationWorkerTests : IAsyncDisposable
     // Comportamiento de cada llamada; sin nada en cola responde que no hay trabajo.
     private sealed class ProcessorScript
     {
-        private readonly ConcurrentQueue<Func<CancellationToken, Task<bool>>> _behaviors = new();
+        private readonly ConcurrentQueue<Func<CancellationToken, Task<ProcessingResult>>> _behaviors = new();
         private readonly SemaphoreSlim _calls = new(0);
 
         public ConcurrentQueue<StubProcessor> Processors { get; } = new();
 
-        public void Enqueue(Func<CancellationToken, Task<bool>> behavior) => _behaviors.Enqueue(behavior);
+        public void Enqueue(Func<CancellationToken, Task<ProcessingResult>> behavior) => _behaviors.Enqueue(behavior);
 
-        public Task<bool> RunAsync(StubProcessor processor, CancellationToken cancellationToken)
+        public Task<ProcessingResult> RunAsync(StubProcessor processor, CancellationToken cancellationToken)
         {
             Processors.Enqueue(processor);
             _calls.Release();
 
             return _behaviors.TryDequeue(out var behavior)
                 ? behavior(cancellationToken)
-                : Task.FromResult(false);
+                : Task.FromResult(Result(ProcessingStatus.NoWork));
         }
 
         public async Task WaitForCallAsync() =>
@@ -229,7 +250,7 @@ public sealed class NotificationWorkerTests : IAsyncDisposable
     {
         public bool IsDisposed { get; private set; }
 
-        public Task<bool> ProcessPendingAsync(CancellationToken cancellationToken) =>
+        public Task<ProcessingResult> ProcessPendingAsync(CancellationToken cancellationToken) =>
             script.RunAsync(this, cancellationToken);
 
         public void Dispose() => IsDisposed = true;
