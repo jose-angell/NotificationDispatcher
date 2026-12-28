@@ -46,6 +46,16 @@ public class NotificationService(AppDbContext dbContext)
             ?? throw new NotFoundException($"Notification {id} was not found.");
 
         notification.Cancel(DateTime.UtcNow);
-        await dbContext.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        // Otro proceso la cambió desde que se leyó, por ejemplo al iniciar su envío.
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException(
+                $"Notification {id} was modified by another process and was not cancelled.");
+        }
     }
 }
