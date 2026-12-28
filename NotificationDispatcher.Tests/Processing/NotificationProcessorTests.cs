@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NotificationDispatcher.Domain;
@@ -21,7 +22,8 @@ public class NotificationProcessorTests
         .Options;
 
     private readonly CapturingLogger<NotificationProcessor> _logger = new();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(Now));
+    private readonly SignalingTimeProvider _time = new();
+    private readonly FailingSaves _saves = new();
     // El mismo simulador durante todo el test: recuerda los fallos de fail-then-succeed.
     private readonly RecordingSender _sender = new();
 
@@ -44,10 +46,18 @@ public class NotificationProcessorTests
         return await context.Notifications.SingleAsync(n => n.Id == notification.Id);
     }
 
+    // Solo los guardados del processor pasan por el interceptor que provoca fallos.
+    private AppDbContext NewProcessorContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>(_options).AddInterceptors(_saves).Options);
+
     private async Task<ProcessingResult> ProcessAsync(int batchSize = 50)
     {
-        await using var context = NewContext();
-        var processor = new NotificationProcessor(
+        await using var context = NewProcessorContext();
+        return await CreateProcessor(context, batchSize).ProcessPendingAsync(CancellationToken.None);
+    }
+
+    private NotificationProcessor CreateProcessor(AppDbContext context, int batchSize = 50) =>
+        new(
             context,
             _sender,
             Microsoft.Extensions.Options.Options.Create(new NotificationProcessingOptions
@@ -58,9 +68,6 @@ public class NotificationProcessorTests
             }),
             _time,
             _logger);
-
-        return await processor.ProcessPendingAsync(CancellationToken.None);
-    }
 
     [Fact]
     public async Task ProcessPendingAsync_SendsTheOldestNotificationsUpToTheBatchSize()
@@ -317,6 +324,156 @@ public class NotificationProcessorTests
         await ProcessAsync();
 
         Assert.Equal("Unexpected email provider error.", (await LoadAsync(notification)).LastError);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WhenTheBatchCannotBeRead_ReportsAnInfrastructureFailure()
+    {
+        var context = NewContext();
+        var processor = CreateProcessor(context);
+        await context.DisposeAsync();
+
+        var result = await processor.ProcessPendingAsync(CancellationToken.None);
+
+        Assert.Equal(new ProcessingResult(0, 0, 0, 0, ProcessingStatus.InfrastructureFailure), result);
+        Assert.Empty(_sender.Requests);
+        Assert.IsType<ObjectDisposedException>(Assert.Single(_logger.Entries).Exception);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WhenTheAttemptCannotBeSaved_DoesNotSend()
+    {
+        var first = NewNotification(createdAt: Now.AddMinutes(-2));
+        var second = NewNotification(createdAt: Now.AddMinutes(-1));
+        await SaveAsync(first, second);
+        _saves.Failure = n => n.Id == second.Id ? new InvalidOperationException("db down") : null;
+
+        var result = await ProcessAsync();
+
+        Assert.Equal(new ProcessingResult(1, 1, 0, 0, ProcessingStatus.InfrastructureFailure), result);
+        Assert.Equal(first.Id, Assert.Single(_sender.Requests).NotificationId);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error);
+        Assert.Equal(NotificationStatus.Pending, (await LoadAsync(second)).Status);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WhenSavingTheResultRecovers_SendsOnce()
+    {
+        var notification = NewNotification();
+        await SaveAsync(notification);
+        var failures = 0;
+        _saves.Failure = n => n.Status == NotificationStatus.Sent && failures++ < 3
+            ? new InvalidOperationException("db down")
+            : null;
+
+        var processing = ProcessAsync();
+        for (var retry = 1; retry <= 3; retry++)
+        {
+            await _time.WaitForRetryDelayAsync();
+            _time.Advance(TimeSpan.FromSeconds(4));
+            Assert.Equal(retry, failures);
+            _time.Advance(TimeSpan.FromSeconds(1));
+        }
+        var result = await processing.WaitAsync(SafetyTimeout);
+
+        Assert.Equal(new ProcessingResult(1, 1, 0, 0, ProcessingStatus.Completed), result);
+        Assert.Single(_sender.Requests);
+        Assert.Equal(3, _logger.Entries.Count(e => e.Level == LogLevel.Error));
+        var saved = await LoadAsync(notification);
+        Assert.Equal(NotificationStatus.Sent, saved.Status);
+        Assert.Equal(1, saved.AttemptCount);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WhenTheResultCannotBeSaved_SuspendsTheBatch()
+    {
+        var first = NewNotification(createdAt: Now.AddMinutes(-2));
+        var second = NewNotification(createdAt: Now.AddMinutes(-1));
+        await SaveAsync(first, second);
+        _saves.Failure = n => n.Status == NotificationStatus.Sent
+            ? new InvalidOperationException("db down")
+            : null;
+
+        var processing = ProcessAsync();
+        for (var retry = 1; retry <= 3; retry++)
+        {
+            await _time.WaitForRetryDelayAsync();
+            _time.Advance(TimeSpan.FromSeconds(5));
+        }
+        var result = await processing.WaitAsync(SafetyTimeout);
+
+        Assert.Equal(new ProcessingResult(0, 0, 0, 0, ProcessingStatus.InfrastructureFailure), result);
+        Assert.Single(_sender.Requests);
+        Assert.Equal(4, _logger.Entries.Count(e => e.Level == LogLevel.Error));
+        Assert.Equal(NotificationStatus.Processing, (await LoadAsync(first)).Status);
+        Assert.Equal(NotificationStatus.Pending, (await LoadAsync(second)).Status);
+    }
+
+    [Theory]
+    // Conflicto al guardar el inicio: no se envía. Al guardar el resultado: ya se había enviado.
+    [InlineData(NotificationStatus.Processing, 1)]
+    [InlineData(NotificationStatus.Sent, 2)]
+    public async Task ProcessPendingAsync_WithAConcurrencyConflict_ContinuesWithTheNext(
+        NotificationStatus conflictingSave, int expectedSends)
+    {
+        var first = NewNotification(createdAt: Now.AddMinutes(-2));
+        var second = NewNotification(createdAt: Now.AddMinutes(-1));
+        await SaveAsync(first, second);
+        var conflicts = 0;
+        _saves.Failure = n =>
+        {
+            if (n.Id != first.Id || n.Status != conflictingSave)
+                return null;
+            conflicts++;
+            return new DbUpdateConcurrencyException("The row was modified.");
+        };
+
+        var result = await ProcessAsync();
+
+        Assert.Equal(new ProcessingResult(1, 1, 0, 0, ProcessingStatus.Completed), result);
+        Assert.Equal(1, conflicts);
+        Assert.Equal(expectedSends, _sender.Requests.Count);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.DoesNotContain(_logger.Entries, e => e.Level >= LogLevel.Error);
+        Assert.Equal(NotificationStatus.Sent, (await LoadAsync(second)).Status);
+    }
+
+    // Lanza la excepción que indique el test al guardar una notificación.
+    private sealed class FailingSaves : SaveChangesInterceptor
+    {
+        public Func<Notification, Exception?>? Failure { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var notification = eventData.Context!.ChangeTracker.Entries<Notification>()
+                .Single(e => e.State == EntityState.Modified)
+                .Entity;
+
+            return Failure?.Invoke(notification) is { } exception
+                ? throw exception
+                : ValueTask.FromResult(result);
+        }
+    }
+
+    // Avisa cuando empieza la espera entre guardados: avanzar el reloj antes haría fallar el test.
+    private sealed class SignalingTimeProvider() : FakeTimeProvider(new DateTimeOffset(Now))
+    {
+        private readonly SemaphoreSlim _retryDelays = new(0);
+
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            // El límite de tiempo del envío también crea temporizadores, pero de 30 s.
+            if (dueTime == TimeSpan.FromSeconds(5))
+                _retryDelays.Release();
+            return timer;
+        }
+
+        public async Task WaitForRetryDelayAsync() =>
+            Assert.True(await _retryDelays.WaitAsync(SafetyTimeout), "The processor did not wait.");
     }
 
     // Anota cada petición y responde como el simulador, salvo que el test indique otra cosa.

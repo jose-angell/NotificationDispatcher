@@ -23,7 +23,18 @@ public class NotificationProcessor(
 
     public async Task<ProcessingResult> ProcessPendingAsync(CancellationToken cancellationToken)
     {
-        var batch = await GetBatchAsync(cancellationToken);
+        List<Notification> batch;
+        try
+        {
+            batch = await GetBatchAsync(cancellationToken);
+        }
+        catch (Exception exception)
+            when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Could not read the notifications to process.");
+            return new ProcessingResult(0, 0, 0, 0, ProcessingStatus.InfrastructureFailure);
+        }
+
         if (batch.Count == 0)
         {
             logger.LogDebug("There are no notifications to process.");
@@ -32,14 +43,28 @@ public class NotificationProcessor(
 
         int sent = 0, failed = 0, retryScheduled = 0;
 
+        ProcessingResult Result(ProcessingStatus status) =>
+            new(sent + failed + retryScheduled, sent, failed, retryScheduled, status);
+
         foreach (var notification in batch)
         {
-            // El intento queda guardado antes de llamar al proveedor.
-            await StartAttemptAsync(notification);
+            // El intento queda guardado antes de llamar al proveedor. Si no se puede,
+            // no se envía y no hay nada que perder: no se reintenta.
+            StartAttempt(notification);
+            var saved = await SaveAsync(notification, maxRetries: 0);
 
-            var sendResult = await SendAsync(notification);
-            ApplyResult(notification, sendResult);
-            await dbContext.SaveChangesAsync(CancellationToken.None);
+            if (saved == SaveOutcome.Saved)
+            {
+                var sendResult = await SendAsync(notification);
+                ApplyResult(notification, sendResult);
+                // El correo ya salió: se insiste en guardar, sin repetir el envío.
+                saved = await SaveAsync(notification, _options.PersistenceMaxRetries);
+            }
+
+            if (saved == SaveOutcome.Failed)
+                return Result(ProcessingStatus.InfrastructureFailure);
+            if (saved == SaveOutcome.Conflict)
+                continue;
 
             switch (notification.Status)
             {
@@ -58,8 +83,7 @@ public class NotificationProcessor(
             }
         }
 
-        var result = new ProcessingResult(
-            sent + failed + retryScheduled, sent, failed, retryScheduled, ProcessingStatus.Completed);
+        var result = Result(ProcessingStatus.Completed);
 
         logger.LogInformation(
             "Batch processed: {ProcessedCount} processed, {SentCount} sent, {FailedCount} failed, {RetryScheduledCount} scheduled for retry.",
@@ -84,14 +108,43 @@ public class NotificationProcessor(
             .ToListAsync(cancellationToken);
     }
 
-    private async Task StartAttemptAsync(Notification notification)
+    private void StartAttempt(Notification notification)
     {
         var utcNow = UtcNow();
 
         // El arranque garantiza que hay un remitente válido configurado.
         notification.AssignSender(_options.Sender!, utcNow);
         notification.StartProcessing(utcNow, _options.MaxAttempts);
-        await dbContext.SaveChangesAsync(CancellationToken.None);
+    }
+
+    private async Task<SaveOutcome> SaveAsync(Notification notification, int maxRetries)
+    {
+        for (var retry = 0; ; retry++)
+        {
+            try
+            {
+                await dbContext.SaveChangesAsync(CancellationToken.None);
+                return SaveOutcome.Saved;
+            }
+            // Otro proceso cambió la fila: no se sobrescribe.
+            catch (DbUpdateConcurrencyException)
+            {
+                logger.LogWarning(
+                    "Notification {NotificationId} was modified by another process and was not saved.",
+                    notification.Id);
+                // Si siguiera en el contexto, haría fallar los guardados siguientes.
+                dbContext.Entry(notification).State = EntityState.Detached;
+                return SaveOutcome.Conflict;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Could not save notification {NotificationId}.", notification.Id);
+                if (retry >= maxRetries)
+                    return SaveOutcome.Failed;
+            }
+
+            await Task.Delay(_options.PersistenceRetryDelay, timeProvider);
+        }
     }
 
     private async Task<EmailSendResult> SendAsync(Notification notification)
@@ -159,4 +212,6 @@ public class NotificationProcessor(
     }
 
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
+
+    private enum SaveOutcome { Saved, Conflict, Failed }
 }
