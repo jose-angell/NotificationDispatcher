@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using NotificationDispatcher.Email;
 using NotificationDispatcher.Persistence;
 using NotificationDispatcher.Processing;
 
@@ -25,6 +26,7 @@ public class NotificationProcessingExtensionsTests
         builder.Services.AddLogging();
         var databaseName = Guid.NewGuid().ToString();
         builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
         builder.Services.AddNotificationProcessing(builder.Configuration);
 
         return builder.Build();
