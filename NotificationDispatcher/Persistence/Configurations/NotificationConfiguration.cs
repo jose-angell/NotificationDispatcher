@@ -68,5 +68,8 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         builder.HasIndex(n => new { n.Status, n.NextAttemptAt })
             .HasDatabaseName("ix_notifications_status_next_attempt_at");
+
+        builder.HasIndex(n => new { n.CreatedAt, n.Id })
+            .HasDatabaseName("ix_notifications_created_at_id");
     }
 }
