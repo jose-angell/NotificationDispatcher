@@ -540,6 +540,74 @@ public class NotificationProcessorTests
     }
 
     [Fact]
+    public async Task ProcessPendingAsync_WithAConflictWhileRecovering_RecoversTheNextOne()
+    {
+        var first = NewStuckNotification(TimeSpan.FromMinutes(12), attempts: MaxAttempts);
+        var second = NewStuckNotification(TimeSpan.FromMinutes(11), attempts: MaxAttempts);
+        await SaveAsync(first, second);
+        _saves.Failure = n => n.Id == first.Id
+            ? new DbUpdateConcurrencyException("The row was modified.")
+            : null;
+
+        var result = await ProcessAsync();
+
+        Assert.Equal(ProcessingStatus.NoWork, result.Status);
+        Assert.Equal(NotificationStatus.Processing, (await LoadAsync(first)).Status);
+        Assert.Equal(NotificationStatus.Failed, (await LoadAsync(second)).Status);
+        // Uno por el conflicto y otro por la recuperada.
+        Assert.Equal(2, _logger.Entries.Count(e => e.Level == LogLevel.Warning));
+        Assert.DoesNotContain(_logger.Entries, e => e.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WhenARecoveryCannotBeSaved_ReportsAnInfrastructureFailure()
+    {
+        var stuck = NewStuckNotification(TimeSpan.FromMinutes(10));
+        var pending = NewNotification();
+        await SaveAsync(stuck, pending);
+        var saves = 0;
+        _saves.Failure = _ =>
+        {
+            saves++;
+            return new InvalidOperationException("db down");
+        };
+
+        var result = await ProcessAsync();
+
+        Assert.Equal(new ProcessingResult(0, 0, 0, 0, ProcessingStatus.InfrastructureFailure), result);
+        Assert.Equal(1, saves);
+        Assert.Empty(_sender.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error);
+        Assert.DoesNotContain(_logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Equal(NotificationStatus.Processing, (await LoadAsync(stuck)).Status);
+        Assert.Equal(NotificationStatus.Pending, (await LoadAsync(pending)).Status);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_WithShutdownWhileRecovering_LeavesTheRestUntouched()
+    {
+        var first = NewStuckNotification(TimeSpan.FromMinutes(12));
+        var second = NewStuckNotification(TimeSpan.FromMinutes(11));
+        await SaveAsync(first, second);
+        using var shutdown = new CancellationTokenSource();
+        _saves.Failure = _ =>
+        {
+            shutdown.Cancel();
+            return null;
+        };
+
+        // El worker trata esta cancelación como una salida normal por apagado.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => ProcessAsync(cancellationToken: shutdown.Token));
+
+        Assert.Empty(_sender.Requests);
+        Assert.Equal(NotificationStatus.Pending, (await LoadAsync(first)).Status);
+        var untouched = await LoadAsync(second);
+        Assert.Equal(NotificationStatus.Processing, untouched.Status);
+        Assert.Null(untouched.LastError);
+    }
+
+    [Fact]
     public async Task ProcessPendingAsync_WithShutdownDuringASend_SavesItAndStartsNoMore()
     {
         var first = NewNotification(createdAt: Now.AddMinutes(-2));

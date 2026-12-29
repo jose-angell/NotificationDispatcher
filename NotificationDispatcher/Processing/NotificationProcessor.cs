@@ -27,7 +27,8 @@ public class NotificationProcessor(
         try
         {
             // Antes de elegir el lote: las que vuelven a Pending pueden entrar en este mismo ciclo.
-            await RecoverExpiredAsync(cancellationToken);
+            if (!await RecoverExpiredAsync(cancellationToken))
+                return new ProcessingResult(0, 0, 0, 0, ProcessingStatus.InfrastructureFailure);
             batch = await GetBatchAsync(cancellationToken);
         }
         catch (Exception exception)
@@ -100,18 +101,29 @@ public class NotificationProcessor(
     }
 
     // Recupera las que siguen en Processing desde hace demasiado. No llama al proveedor
-    // ni cuenta en el resultado, que solo refleja envíos.
-    private async Task RecoverExpiredAsync(CancellationToken cancellationToken)
+    // ni cuenta en el resultado, que solo refleja envíos. Devuelve false si no se pudo guardar.
+    private async Task<bool> RecoverExpiredAsync(CancellationToken cancellationToken)
     {
         foreach (var notification in await GetExpiredAsync(cancellationToken))
         {
+            if (cancellationToken.IsCancellationRequested)
+                break;
+
             notification.RecoverFromTimeout(UtcNow(), _options.ProcessingTimeout, _options.MaxAttempts);
-            await dbContext.SaveChangesAsync(CancellationToken.None);
+
+            // No hay ningún envío que proteger: si falla, se recuperará en otro ciclo.
+            var saved = await SaveAsync(notification, maxRetries: 0);
+            if (saved == SaveOutcome.Failed)
+                return false;
+            if (saved == SaveOutcome.Conflict)
+                continue;
 
             logger.LogWarning(
                 "Notification {NotificationId} exceeded the processing timeout after attempt {AttemptCount}; its status is now {Status}.",
                 notification.Id, notification.AttemptCount, notification.Status);
         }
+
+        return true;
     }
 
     // La misma condición que Notification.IsProcessingExpired, en una forma que SQL puede filtrar.
