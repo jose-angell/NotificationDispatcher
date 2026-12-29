@@ -80,7 +80,7 @@ public class NotificationTimeoutTests
         n.RecoverFromTimeout(later, Timeout, MaxAttempts);
 
         Assert.Equal(NotificationStatus.Pending, n.Status);
-        Assert.Equal("Processing timeout", n.LastError);
+        Assert.Equal("Processing timeout: the result of the previous send is unknown.", n.LastError);
         Assert.Equal(later, n.NextAttemptAt);
         Assert.Equal(later, n.UpdatedAt);
         Assert.Equal(1, n.AttemptCount);
@@ -98,7 +98,7 @@ public class NotificationTimeoutTests
         n.RecoverFromTimeout(later, Timeout, MaxAttempts);
 
         Assert.Equal(NotificationStatus.Failed, n.Status);
-        Assert.Equal("Processing timeout", n.LastError);
+        Assert.Equal("Processing timeout: the result of the previous send is unknown.", n.LastError);
         Assert.Equal(later, n.UpdatedAt);
         Assert.Equal(2, n.AttemptCount);
     }

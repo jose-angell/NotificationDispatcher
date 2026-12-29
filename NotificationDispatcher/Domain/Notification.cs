@@ -5,7 +5,8 @@ namespace NotificationDispatcher.Domain;
 
 public class Notification
 {
-    public const string ProcessingTimeoutError = "Processing timeout";
+    public const string ProcessingTimeoutError =
+        "Processing timeout: the result of the previous send is unknown.";
     public const int RecipientMaxLength = 320;
     public const int SubjectMaxLength = 200;
     public const int SenderMaxLength = 320;

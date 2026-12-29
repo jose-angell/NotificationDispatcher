@@ -1,6 +1,6 @@
 # SPEC 10 — Recuperación de notificaciones atascadas
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 02, SPEC 08, SPEC 09
 > **Date:** 2026-12-27
 > **Objective:** Recuperar al inicio de cada ciclo las notificaciones que superaron el tiempo máximo en `Processing`, devolviéndolas a `Pending` o pasándolas a `Failed` según los intentos restantes.
@@ -73,29 +73,29 @@ Convenciones:
 
 Tests automáticos:
 
-- [ ] Una notificación en `Processing` desde hace 9 min 59 s no se modifica.
-- [ ] A los 10 minutos y con un intento disponible, se recupera y se envía en el mismo ciclo, con `AttemptCount = 2`.
-- [ ] Si el reintento posterior termina en error temporal, queda en `Failed` con el mensaje del proveedor.
-- [ ] A los 10 minutos y sin intentos, queda en `Failed` y no se llama al proveedor.
-- [ ] En ese caso, `LastError` es `Processing timeout: the result of the previous send is unknown.`
-- [ ] Cada recuperación escribe un solo `Warning` con el identificador y el nuevo estado.
-- [ ] Si solo hay una expirada sin intentos, el resultado es `NoWork` con todos los contadores a 0.
-- [ ] Una expirada recuperada y enviada cuenta una sola vez, en `ProcessedCount` y en `SentCount`.
-- [ ] Con 3 expiradas y `BatchSize = 2`, se recuperan las 2 más antiguas.
-- [ ] Un conflicto al guardar una recuperación no impide recuperar la siguiente.
-- [ ] Un fallo al leer o guardar en la recuperación devuelve `InfrastructureFailure` y no llama al proveedor.
-- [ ] Si se pide el apagado durante la recuperación, las expiradas restantes no cambian.
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos.
+- [x] Una notificación en `Processing` desde hace 9 min 59 s no se modifica.
+- [x] A los 10 minutos y con un intento disponible, se recupera y se envía en el mismo ciclo, con `AttemptCount = 2`.
+- [x] Si el reintento posterior termina en error temporal, queda en `Failed` con el mensaje del proveedor.
+- [x] A los 10 minutos y sin intentos, queda en `Failed` y no se llama al proveedor.
+- [x] En ese caso, `LastError` es `Processing timeout: the result of the previous send is unknown.`
+- [x] Cada recuperación escribe un solo `Warning` con el identificador y el nuevo estado.
+- [x] Si solo hay una expirada sin intentos, el resultado es `NoWork` con todos los contadores a 0.
+- [x] Una expirada recuperada y enviada cuenta una sola vez, en `ProcessedCount` y en `SentCount`.
+- [x] Con 3 expiradas y `BatchSize = 2`, se recuperan las 2 más antiguas.
+- [x] Un conflicto al guardar una recuperación no impide recuperar la siguiente.
+- [x] Un fallo al leer o guardar en la recuperación devuelve `InfrastructureFailure` y no llama al proveedor.
+- [x] Si se pide el apagado durante la recuperación, las expiradas restantes no cambian.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos.
 
 Comprobación manual, con PostgreSQL en Docker:
 
-- [ ] Una fila en `Processing` con `attempt_count = 1` y `last_attempt_at` de hace 11 minutos termina en `Sent` con `attempt_count = 2`.
-- [ ] La misma fila con `attempt_count = 2` termina en `Failed`.
+- [x] Una fila en `Processing` con `attempt_count = 1` y `last_attempt_at` de hace 11 minutos termina en `Sent` con `attempt_count = 2`.
+- [x] La misma fila con `attempt_count = 2` termina en `Failed`.
 
 Revisión:
 
-- [ ] `CLAUDE.md` describe la recuperación al inicio de cada ciclo.
+- [x] `CLAUDE.md` describe la recuperación al inicio de cada ciclo.
 
 ## Decisiones
 
