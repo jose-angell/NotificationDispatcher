@@ -22,12 +22,30 @@ public static class NotificationEndpoints
 
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/notifications");
+        var group = app.MapGroup("/notifications").WithTags("Notifications");
 
-        group.MapPost("", CreateAsync);
-        group.MapGet("/{id:guid}", GetByIdAsync).WithName(GetByIdRouteName);
-        group.MapGet("", ListAsync);
-        group.MapPost("/{id:guid}/cancel", CancelAsync);
+        // El código de éxito lo declara el tipo de retorno de cada método; aquí van los errores.
+        group.MapPost("", CreateAsync)
+            .WithName("CreateNotification")
+            .WithSummary("Registra una notificación para enviarla en segundo plano.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
+
+        group.MapGet("/{id:guid}", GetByIdAsync)
+            .WithName(GetByIdRouteName)
+            .WithSummary("Consulta el estado de una notificación.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("", ListAsync)
+            .WithName("ListNotifications")
+            .WithSummary("Lista las notificaciones, las más recientes primero.")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/{id:guid}/cancel", CancelAsync)
+            .WithName("CancelNotification")
+            .WithSummary("Cancela una notificación pendiente.")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         return app;
     }
