@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using NotificationDispatcher.Application;
+using NotificationDispatcher.Domain;
+using NotificationDispatcher.Domain.Exceptions;
 
 namespace NotificationDispatcher.Endpoints;
 
@@ -24,6 +26,8 @@ public static class NotificationEndpoints
 
         group.MapPost("", CreateAsync);
         group.MapGet("/{id:guid}", GetByIdAsync).WithName(GetByIdRouteName);
+        group.MapGet("", ListAsync);
+        group.MapPost("/{id:guid}/cancel", CancelAsync);
 
         return app;
     }
@@ -40,4 +44,36 @@ public static class NotificationEndpoints
     private static async Task<Ok<NotificationResultResponse>> GetByIdAsync(
         Guid id, NotificationService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.GetNotificationByIdAsync(id, cancellationToken));
+
+    private static async Task<Ok<NotificationListResponse>> ListAsync(
+        NotificationService service,
+        CancellationToken cancellationToken,
+        string? status = null,
+        int page = 1,
+        int pageSize = NotificationService.DefaultPageSize) =>
+        TypedResults.Ok(await service.ListNotificationsAsync(
+            ParseStatus(status), page, pageSize, cancellationToken));
+
+    private static async Task<NoContent> CancelAsync(
+        Guid id, NotificationService service, CancellationToken cancellationToken)
+    {
+        await service.CancelNotificationAsync(id, cancellationToken);
+
+        return TypedResults.NoContent();
+    }
+
+    // Se compara por nombre: Enum.TryParse también aceptaría números y listas como "Pending,Sent".
+    private static NotificationStatus? ParseStatus(string? status)
+    {
+        if (status is null)
+            return null;
+
+        foreach (var value in Enum.GetValues<NotificationStatus>())
+        {
+            if (string.Equals(value.ToString(), status, StringComparison.OrdinalIgnoreCase))
+                return value;
+        }
+
+        throw new DomainException("Status is not valid.");
+    }
 }
