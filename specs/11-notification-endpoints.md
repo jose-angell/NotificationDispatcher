@@ -1,6 +1,6 @@
 # SPEC 11 — Endpoints HTTP de notificaciones
 
-> **Status:** aprobado
+> **Status:** implementado
 > **Depends on:** SPEC 03, SPEC 05, SPEC 06, SPEC 09
 > **Date:** 2026-12-29
 > **Objective:** Exponer por HTTP la creación, la consulta, el listado paginado y la cancelación de notificaciones, con documentación OpenAPI en `Development`.
@@ -151,45 +151,45 @@ Los tests de los pasos 3 y 4 usan un host mínimo con `AddErrorHandling`, `UseEr
 
 Tests automáticos de creación, consulta y cancelación:
 
-- [ ] `POST /notifications` con datos válidos responde 202, guarda una fila `Pending` y devuelve su `id`.
-- [ ] Un `GET` a la URL de `Location` de esa respuesta devuelve 200 con el mismo `id`.
-- [ ] Un `recipient` inválido o ausente responde 400 con el mensaje del dominio en `detail` y no guarda nada.
-- [ ] Una creación sin cuerpo o con JSON mal formado responde 400, y con `Content-Type: text/plain`, 415.
-- [ ] `GET /notifications/{id}` devuelve los siete campos, con `status` como texto.
-- [ ] La consulta y la cancelación responden 404 con un `id` inexistente y con uno que no es un GUID.
-- [ ] Cancelar una notificación `Pending` responde 204 sin cuerpo, y la consulta posterior devuelve `"Cancelled"`.
-- [ ] Cancelarla otra vez responde 409.
+- [x] `POST /notifications` con datos válidos responde 202, guarda una fila `Pending` y devuelve su `id`.
+- [x] Un `GET` a la URL de `Location` de esa respuesta devuelve 200 con el mismo `id`.
+- [x] Un `recipient` inválido o ausente responde 400 con el mensaje del dominio en `detail` y no guarda nada.
+- [x] Una creación sin cuerpo o con JSON mal formado responde 400, y con `Content-Type: text/plain`, 415.
+- [x] `GET /notifications/{id}` devuelve los siete campos, con `status` como texto.
+- [x] La consulta y la cancelación responden 404 con un `id` inexistente y con uno que no es un GUID.
+- [x] Cancelar una notificación `Pending` responde 204 sin cuerpo, y la consulta posterior devuelve `"Cancelled"`.
+- [x] Cancelarla otra vez responde 409.
 
 Tests automáticos del listado:
 
-- [ ] Sin parámetros devuelve la página 1, con `pageSize` 20 y las más recientes primero.
-- [ ] Con 25 notificaciones, `page=2` devuelve 5 elementos y `totalCount` 25.
-- [ ] `page=3` en ese caso devuelve 200, `items` vacío y `totalCount` 25.
-- [ ] `status=failed` devuelve solo las `Failed`, y `totalCount` cuenta solo esas.
-- [ ] `status=unknown` y `status=0` responden 400 con `Status is not valid.`
-- [ ] `page=0`, `page=1000001`, `pageSize=0` y `pageSize=101` responden 400 con el mensaje de su regla.
-- [ ] `page=abc` responde 400 en `Development` y en `Production`.
-- [ ] Ninguna respuesta contiene `sender`, `recipient`, `subject` ni `message`.
-- [ ] Todos los errores anteriores tienen `Content-Type: application/problem+json`.
+- [x] Sin parámetros devuelve la página 1, con `pageSize` 20 y las más recientes primero.
+- [x] Con 25 notificaciones, `page=2` devuelve 5 elementos y `totalCount` 25.
+- [x] `page=3` en ese caso devuelve 200, `items` vacío y `totalCount` 25.
+- [x] `status=failed` devuelve solo las `Failed`, y `totalCount` cuenta solo esas.
+- [x] `status=unknown` y `status=0` responden 400 con `Status is not valid.`
+- [x] `page=0`, `page=1000001`, `pageSize=0` y `pageSize=101` responden 400 con el mensaje de su regla.
+- [x] `page=abc` responde 400 en `Development` y en `Production`.
+- [x] Ninguna respuesta contiene `sender`, `recipient`, `subject` ni `message`.
+- [x] Todos los errores anteriores tienen `Content-Type: application/problem+json`.
 
 Compilación:
 
-- [ ] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
-- [ ] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos.
+- [x] `dotnet build NotificationDispatcher.slnx` termina sin errores ni warnings de nulabilidad.
+- [x] `dotnet test NotificationDispatcher.slnx` pasa todos los tests sin base de datos.
 
 Comprobación manual, con PostgreSQL en Docker y las migraciones aplicadas:
 
-- [ ] La migración `AddNotificationCreatedAtIndex` solo crea `ix_notifications_created_at_id`.
-- [ ] Una notificación creada por HTTP aparece como `Sent` al consultarla tras el siguiente ciclo del worker.
-- [ ] El listado funciona contra PostgreSQL con y sin `status`.
-- [ ] En `Development`, `/scalar` muestra los cuatro endpoints y permite crear una notificación.
-- [ ] En `Production`, `/scalar` y `/openapi/v1.json` responden 404.
-- [ ] `/weatherforecast` responde 404.
+- [x] La migración `AddNotificationCreatedAtIndex` solo crea `ix_notifications_created_at_id`.
+- [x] Una notificación creada por HTTP aparece como `Sent` al consultarla tras el siguiente ciclo del worker.
+- [x] El listado funciona contra PostgreSQL con y sin `status`.
+- [x] En `Development`, `/scalar` muestra los cuatro endpoints y permite crear una notificación.
+- [x] En `Production`, `/scalar` y `/openapi/v1.json` responden 404.
+- [x] `/weatherforecast` responde 404.
 
 Revisión:
 
-- [ ] `NotificationDispatcher.http` tiene una petición de cada endpoint.
-- [ ] `README.md` y `CLAUDE.md` describen los endpoints, y `CLAUDE.md` ya no los da por pendientes.
+- [x] `NotificationDispatcher.http` tiene una petición de cada endpoint.
+- [x] `README.md` y `CLAUDE.md` describen los endpoints, y `CLAUDE.md` ya no los da por pendientes.
 
 ## Decisiones
 

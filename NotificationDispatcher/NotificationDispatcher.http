@@ -1,6 +1,26 @@
 @NotificationDispatcher_HostAddress = http://localhost:5104
+# Sustituye este valor por el id que devuelve la creación.
+@notificationId = 00000000-0000-0000-0000-000000000000
 
-GET {{NotificationDispatcher_HostAddress}}/weatherforecast/
+### Crear una notificación
+POST {{NotificationDispatcher_HostAddress}}/notifications
+Content-Type: application/json
+
+{
+  "recipient": "to@example.com",
+  "subject": "Hola",
+  "message": "Mensaje de prueba"
+}
+
+### Consultar una notificación
+GET {{NotificationDispatcher_HostAddress}}/notifications/{{notificationId}}
 Accept: application/json
+
+### Listar notificaciones (status es opcional)
+GET {{NotificationDispatcher_HostAddress}}/notifications?status=Pending&page=1&pageSize=20
+Accept: application/json
+
+### Cancelar una notificación pendiente
+POST {{NotificationDispatcher_HostAddress}}/notifications/{{notificationId}}/cancel
 
 ###

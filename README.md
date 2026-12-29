@@ -42,3 +42,44 @@ Desde la raíz del repo, con la base de datos levantada:
    ```
    dotnet ef migrations add <NombreMigracion> --project NotificationDispatcher --output-dir Persistence/Migrations
    ```
+
+## API
+
+Arranca la API con la base de datos levantada y las migraciones aplicadas:
+
+```
+dotnet run --project NotificationDispatcher --launch-profile http
+```
+
+| Petición | Qué hace | Éxito | Errores |
+| --- | --- | --- | --- |
+| `POST /notifications` | Registra una notificación. El correo se envía después, en segundo plano. | 202, cabecera `Location` y `{ "id": "…" }` | 400, 415 |
+| `GET /notifications/{id}` | Consulta el estado de una notificación. | 200 | 404 |
+| `GET /notifications` | Lista las notificaciones, las más recientes primero. | 200 | 400 |
+| `POST /notifications/{id}/cancel` | Cancela una notificación en estado `Pending`. | 204 | 404, 409 |
+
+Cuerpo de la creación:
+
+```json
+{
+  "recipient": "to@example.com",
+  "subject": "Hola",
+  "message": "Mensaje de prueba"
+}
+```
+
+El listado admite estos parámetros, todos opcionales:
+
+| Parámetro | Por defecto | Valores |
+| --- | --- | --- |
+| `status` | Todos | `Pending`, `Processing`, `Sent`, `Failed` o `Cancelled` |
+| `page` | 1 | 1 a 1.000.000 |
+| `pageSize` | 20 | 1 a 100 |
+
+La respuesta contiene `items`, `page`, `pageSize` y `totalCount`. Las consultas no devuelven remitente, destinatario, asunto ni mensaje. Los errores se devuelven como `ProblemDetails`.
+
+En el entorno `Development`, la interfaz para probar la API está en `http://localhost:5104/scalar` y el documento OpenAPI en `/openapi/v1.json`.
+
+La API **no tiene autenticación**: no la publiques ni la conectes a un proveedor de correo real sin añadirla antes.
+
+Hay una petición de ejemplo de cada endpoint en `NotificationDispatcher/NotificationDispatcher.http`.

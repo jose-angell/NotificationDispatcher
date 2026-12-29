@@ -103,6 +103,121 @@ public class NotificationServiceTests
             service.GetNotificationByIdAsync(Guid.NewGuid()));
     }
 
+    // Cada notificación se crea un minuto después de la anterior.
+    private async Task<List<Notification>> SeedAsync(int count)
+    {
+        var start = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+        var notifications = Enumerable.Range(0, count)
+            .Select(i => new Notification(null, "to@example.com", "Hi", "Body", start.AddMinutes(i)))
+            .ToList();
+
+        await using var context = NewContext();
+        context.Notifications.AddRange(notifications);
+        await context.SaveChangesAsync();
+
+        return notifications;
+    }
+
+    [Theory]
+    [InlineData(1, 20)]
+    [InlineData(2, 5)]
+    [InlineData(3, 0)]
+    public async Task ListNotificationsAsync_ReturnsRequestedPageNewestFirst(int page, int count)
+    {
+        var seeded = await SeedAsync(25);
+        await using var context = NewContext();
+
+        var response = await new NotificationService(context)
+            .ListNotificationsAsync(status: null, page, pageSize: 20);
+
+        var expected = seeded.OrderByDescending(n => n.CreatedAt)
+            .Skip((page - 1) * 20).Take(20).Select(n => n.Id);
+        Assert.Equal(expected, response.Items.Select(item => item.Id));
+        Assert.Equal(count, response.Items.Count);
+        Assert.Equal(page, response.Page);
+        Assert.Equal(20, response.PageSize);
+        Assert.Equal(25, response.TotalCount);
+    }
+
+    [Fact]
+    public async Task ListNotificationsAsync_WithSameCreationDate_OrdersByIdDescending()
+    {
+        var now = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+        var notifications = Enumerable.Range(0, 5)
+            .Select(_ => new Notification(null, "to@example.com", "Hi", "Body", now))
+            .ToList();
+        await using var writeContext = NewContext();
+        writeContext.Notifications.AddRange(notifications);
+        await writeContext.SaveChangesAsync();
+
+        await using var readContext = NewContext();
+        var response = await new NotificationService(readContext)
+            .ListNotificationsAsync(status: null, page: 1, pageSize: 20);
+
+        Assert.Equal(
+            notifications.Select(n => n.Id).OrderByDescending(id => id),
+            response.Items.Select(item => item.Id));
+    }
+
+    [Fact]
+    public async Task ListNotificationsAsync_WithStatus_FiltersItemsAndTotal()
+    {
+        var seeded = await SeedAsync(3);
+        await using var writeContext = NewContext();
+        await new NotificationService(writeContext).CancelNotificationAsync(seeded[1].Id);
+
+        await using var readContext = NewContext();
+        var response = await new NotificationService(readContext)
+            .ListNotificationsAsync(NotificationStatus.Cancelled, page: 1, pageSize: 20);
+
+        Assert.Equal(seeded[1].Id, Assert.Single(response.Items).Id);
+        Assert.Equal(1, response.TotalCount);
+    }
+
+    [Fact]
+    public async Task ListNotificationsAsync_ReturnsSavedFields()
+    {
+        var now = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+        var notification = new Notification("from@example.com", "to@example.com", "Hi", "Body", now);
+        notification.StartProcessing(now, maxAttempts: 2);
+        notification.ScheduleRetry("boom", now.AddMinutes(5), now, maxAttempts: 2);
+        await using var writeContext = NewContext();
+        writeContext.Notifications.Add(notification);
+        await writeContext.SaveChangesAsync();
+
+        await using var readContext = NewContext();
+        var response = await new NotificationService(readContext)
+            .ListNotificationsAsync(status: null, page: 1, pageSize: 20);
+
+        var expected = new NotificationListItemResponse(
+            notification.Id,
+            NotificationStatus.Pending,
+            AttemptCount: 1,
+            LastAttemptAt: now,
+            NextAttemptAt: now.AddMinutes(5),
+            LastError: "boom",
+            SentAt: null,
+            CreatedAt: now);
+        Assert.Equal(expected, Assert.Single(response.Items));
+    }
+
+    [Theory]
+    [InlineData(0, 20, "Page must be between 1 and 1000000.")]
+    [InlineData(1_000_001, 20, "Page must be between 1 and 1000000.")]
+    [InlineData(1, 0, "PageSize must be between 1 and 100.")]
+    [InlineData(1, 101, "PageSize must be between 1 and 100.")]
+    public async Task ListNotificationsAsync_WithValuesOutOfRange_Throws(
+        int page, int pageSize, string message)
+    {
+        await using var context = NewContext();
+        var service = new NotificationService(context);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() =>
+            service.ListNotificationsAsync(status: null, page, pageSize));
+
+        Assert.Equal(message, exception.Message);
+    }
+
     [Fact]
     public async Task CancelNotificationAsync_SavesCancelledStatus()
     {
