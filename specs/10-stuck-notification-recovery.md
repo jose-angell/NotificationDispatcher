@@ -1,6 +1,6 @@
 # SPEC 10 — Recuperación de notificaciones atascadas
 
-> **Status:** Borrador
+> **Status:** aprobado
 > **Depends on:** SPEC 02, SPEC 08, SPEC 09
 > **Date:** 2026-12-27
 > **Objective:** Recuperar al inicio de cada ciclo las notificaciones que superaron el tiempo máximo en `Processing`, devolviéndolas a `Pending` o pasándolas a `Failed` según los intentos restantes.
