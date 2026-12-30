@@ -13,6 +13,8 @@ La base de datos corre en Docker con `docker-compose.yml`, en la raíz del repo.
 
 3. Para detenerlo conservando los datos: `docker compose down`.
 
+El contenedor se inicia solo cuando arranca Docker (`restart: unless-stopped`), salvo que lo hayas detenido a mano. Si el contenedor ya existía antes de este ajuste, ejecuta `docker compose up -d` una vez para aplicarlo.
+
 Los datos se guardan en el volumen con nombre `postgres_data`. Postgres escucha en el puerto 5432 dentro del contenedor, y `POSTGRES_PORT` es el puerto expuesto en tu máquina.
 
 `POSTGRES_USER` y `POSTGRES_PASSWORD` solo se aplican la primera vez que se crea el volumen. Si los cambias después, no tendrán efecto. Para reinicializar la base de datos, ejecuta `docker compose down -v`, que **borra todos los datos**.
@@ -51,6 +53,19 @@ Arranca la API con la base de datos levantada y las migraciones aplicadas:
 dotnet run --project NotificationDispatcher --launch-profile http
 ```
 
+### Interfaz para probar la API (Scalar)
+
+El proyecto usa Scalar en lugar de Swagger UI, así que la ruta `/swagger` no existe. El navegador no se abre solo: con la API arrancada, entra a mano en la URL de la interfaz.
+
+| Perfil | Interfaz | Documento OpenAPI |
+| --- | --- | --- |
+| `http` | `http://localhost:5104/scalar` | `http://localhost:5104/openapi/v1.json` |
+| `https` | `https://localhost:7299/scalar` | `https://localhost:7299/openapi/v1.json` |
+
+Solo está disponible en el entorno `Development`. En otros entornos ambas rutas responden 404.
+
+### Endpoints
+
 | Petición | Qué hace | Éxito | Errores |
 | --- | --- | --- | --- |
 | `POST /notifications` | Registra una notificación. El correo se envía después, en segundo plano. | 202, cabecera `Location` y `{ "id": "…" }` | 400, 415 |
@@ -77,8 +92,6 @@ El listado admite estos parámetros, todos opcionales:
 | `pageSize` | 20 | 1 a 100 |
 
 La respuesta contiene `items`, `page`, `pageSize` y `totalCount`. Las consultas no devuelven remitente, destinatario, asunto ni mensaje. Los errores se devuelven como `ProblemDetails`.
-
-En el entorno `Development`, la interfaz para probar la API está en `http://localhost:5104/scalar` y el documento OpenAPI en `/openapi/v1.json`.
 
 La API **no tiene autenticación**: no la publiques ni la conectes a un proveedor de correo real sin añadirla antes.
 
